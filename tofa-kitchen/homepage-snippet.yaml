@@ -1,0 +1,23 @@
+    - TOFA Кухня:
+        icon: http://192.168.1.101:7915/icon.png
+        href: http://192.168.1.101:7915
+        description: Холодильник, рецепты, покупки
+        server: local
+        container: tofa-kitchen
+        widget:
+          type: customapi
+          url: http://192.168.1.101:7915/api/summary
+          refreshInterval: 60000
+          mappings:
+            - field: items
+              label: Продуктов
+              format: number
+            - field: soon
+              label: Истекает
+              format: number
+            - field: expired
+              label: Просрочено
+              format: number
+            - field: shop
+              label: Купить
+              format: number

@@ -1,0 +1,57 @@
+name: tofa-kitchen
+services:
+  tofa-kitchen:
+    image: python:3.12-alpine
+    container_name: tofa-kitchen
+    command: ["python", "-u", "/app/server.py"]
+    working_dir: /app
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Budapest
+    ports:
+      - target: 8080
+        published: "7915"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/tofa-kitchen
+        target: /app
+        read_only: true
+      - type: bind
+        source: /DATA/AppData/tofa-kitchen/data
+        target: /data
+      - type: bind
+        source: /etc/tofa/report.json
+        target: /config/report.json
+        read_only: true
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+    x-casaos:
+      ports:
+        - container: "8080"
+          description:
+            en_us: Web UI
+      volumes:
+        - container: /data
+          description:
+            en_us: Database
+
+x-casaos:
+  architectures:
+    - amd64
+  main: tofa-kitchen
+  author: TOFA
+  developer: TOFA
+  category: Utilities
+  title:
+    en_us: TOFA Кухня
+  tagline:
+    en_us: Fridge, recipes, shopping list
+  description:
+    en_us: Fridge contents with expiry dates and barcode scanner (Open Food Facts), recipes with import from websites, shopping list, Telegram reminders.
+  icon: http://192.168.1.101:7915/icon.png
+  index: /
+  port_map: "7915"
+  scheme: http

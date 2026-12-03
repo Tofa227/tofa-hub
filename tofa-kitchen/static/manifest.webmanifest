@@ -1,0 +1,2 @@
+{"name":"TOFA Кухня","short_name":"Кухня","lang":"ru","start_url":"./","scope":"./","display":"standalone",
+ "background_color":"#050a13","theme_color":"#050a13","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
