@@ -1,0 +1,28 @@
+name: koshelek
+services:
+  koshelek:
+    image: python:3.12-alpine
+    container_name: koshelek
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "-u", "server.py"]
+    ports:
+      - "8095:8000"
+    environment:
+      TZ: Europe/Budapest
+      KOSHELEK_PASSWORD: ""   # впиши пароль, если откроешь доступ наружу
+    volumes:
+      - /DATA/AppData/koshelek/app:/app:ro
+      - /DATA/AppData/koshelek/data:/data
+x-casaos:
+  architectures: [amd64]
+  main: koshelek
+  author: Andrii
+  category: Finance
+  title:
+    en_us: Кошелёк
+  description:
+    en_us: Личный бюджет
+  icon: http://192.168.1.101:8095/icon-192.png
+  index: /
+  port_map: "8095"
