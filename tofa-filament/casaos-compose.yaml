@@ -1,0 +1,57 @@
+name: tofa-filament
+services:
+  tofa-filament:
+    image: python:3.12-alpine
+    container_name: tofa-filament
+    command: ["python", "-u", "/app/server.py"]
+    working_dir: /app
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Budapest
+    ports:
+      - target: 8080
+        published: "7914"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/tofa-filament
+        target: /app
+        read_only: true
+      - type: bind
+        source: /DATA/AppData/tofa-filament/data
+        target: /data
+      - type: bind
+        source: /etc/tofa/report.json
+        target: /config/report.json
+        read_only: true
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+    x-casaos:
+      ports:
+        - container: "8080"
+          description:
+            en_us: Web UI
+      volumes:
+        - container: /data
+          description:
+            en_us: Database and sliced models
+
+x-casaos:
+  architectures:
+    - amd64
+  main: tofa-filament
+  author: TOFA3D Studio
+  developer: TOFA3D Studio
+  category: Utilities
+  title:
+    en_us: TOFA3D Filament
+  tagline:
+    en_us: Filament stock, print cost, Bambu P2S
+  description:
+    en_us: Filament warehouse, shopping list with price lookup, MakerWorld ideas, print calculator, sliced model library and Bambu Lab P2S auto-deduction.
+  icon: http://192.168.1.101:7914/icon.png
+  index: /
+  port_map: "7914"
+  scheme: http

@@ -1,0 +1,25 @@
+    - TOFA3D Filament:
+        icon: http://192.168.1.101:7914/icon.png
+        href: http://192.168.1.101:7914
+        description: Склад, модели и P2S
+        server: local
+        container: tofa-filament
+        widget:
+          type: customapi
+          url: http://192.168.1.101:7914/api/summary
+          refreshInterval: 15000
+          mappings:
+            - field: kg
+              label: Филамент, кг
+              format: float
+            - field: low
+              label: Заканч.
+              format: number
+            - field: models
+              label: Модели
+              format: number
+            - field: buy
+              label: Купить
+              format: number
+            - field: printer
+              label: P2S

@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a13">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<title>TOFA3D · Филамент</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{/* тема TOFA Life Hub */--bg:#050a13;--panel:#0d1727;--panel2:#111e33;--line:#1b2a43;--line2:#24395a;--text:#eaf1fb;--muted:#8291a9;
+      --accent:#3d9bff;--accent2:#6ab8ff;--accent-soft:#123257;--glow:rgba(61,155,255,.35);--ok:#2fd16b;--warn:#ffb340;--bad:#ff4d5e;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 50% 0%,#0c1a2e 0%,var(--bg) 60%) fixed}
+header{position:sticky;top:0;z-index:5;background:rgba(5,10,19,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar{max-width:1000px;margin:auto;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.02em}.logo span{color:var(--accent);text-shadow:0 0 14px var(--glow)}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav button{background:none;border:1px solid transparent;color:var(--muted);padding:8px 12px;border-radius:11px;cursor:pointer;font:inherit;font-weight:500}
+nav button.on{color:var(--accent2);background:linear-gradient(180deg,#15365f,#0f2747);box-shadow:inset 0 -2px 0 var(--accent)}
+main{max-width:1000px;margin:auto;padding:14px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:14px 0 8px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:9px 10px;font:inherit;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.grid{display:grid;gap:12px}.g2{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.btn{background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(61,155,255,.28)}
+.btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--line);font-weight:500;box-shadow:none}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid rgba(255,77,94,.4);font-weight:500;box-shadow:none}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat:first-child{background:linear-gradient(160deg,#15365f,#0d1f3a);border-color:var(--line2)}.stat:first-child b{color:var(--accent2);text-shadow:0 0 16px var(--glow)}
+.spools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.spool{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:12px;cursor:pointer}
+.spool:hover{border-color:var(--accent)}
+.sw{width:42px;height:42px;border-radius:50%;flex:none;border:3px solid rgba(255,255,255,.15);box-shadow:inset 0 0 0 7px rgba(0,0,0,.25)}
+.meter{height:7px;background:var(--bg);border-radius:9px;overflow:hidden;margin:7px 0 4px}.meter i{display:block;height:100%}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:var(--bg);color:var(--muted);margin:2px 4px 0 0}
+.tag.low{background:rgba(255,77,94,.12);color:var(--bad)}.tag.ams{background:var(--accent-soft);color:var(--accent2)}
+.mat-row{display:grid;grid-template-columns:1fr 100px 36px;gap:8px;margin-bottom:8px}
+.x{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:9px;cursor:pointer}
+table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px dashed var(--line)}td:last-child{text-align:right}
+tr.total td{border:0;font-weight:800;font-size:17px;padding-top:10px}tr.price td{border:0;font-weight:800;font-size:22px;color:var(--accent)}
+.note{padding:10px 12px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:13px}
+.note.err{border-color:rgba(255,77,94,.5);color:#ffc9c9}
+.list-item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:20px 10px}
+.modal.on{display:flex}.modal .card{width:100%;max-width:560px;margin:auto}
+.colors{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.colors button{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.colors button.sel{outline:3px solid var(--accent);outline-offset:1px}
+canvas.label{background:#fff;border-radius:6px;max-width:100%;image-rendering:pixelated}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;display:none;z-index:30}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--bad)}.dot.on{background:var(--ok)}
+.trays{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.tray{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}.tray.now{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tray select{margin-top:8px;font-size:13px;padding:7px}
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.model{background:var(--panel2);border:1px solid var(--line);border-radius:12px;overflow:hidden}.model.hl{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.model img{width:100%;height:190px;object-fit:contain;background:#0d0f14;display:block}
+.model .body{padding:12px}.plate{border-top:1px dashed var(--line);padding:9px 0}
+.fdot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid rgba(255,255,255,.3);vertical-align:-2px;margin-right:3px}
+.btn.sm{padding:7px 10px;font-size:13px}
+.prog{height:6px;background:var(--bg);border-radius:9px;overflow:hidden;margin-top:10px;display:none}.prog i{display:block;height:100%;width:0;background:var(--accent)}
+/* покупки и идеи (из TOFA Life Hub) */
+.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}
+.srow.done{opacity:.6}.srow.done b{text-decoration:line-through}
+.sck{width:30px;height:30px;border-radius:50%;border:2px solid var(--line2);background:none;color:#fff;flex:none;cursor:pointer;display:grid;place-items:center;font-weight:700}
+.srow.done .sck{background:var(--ok);border-color:var(--ok)}
+.thumb{width:52px;height:52px;border-radius:12px;flex:none;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:24px;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.sgrow{flex:1;min-width:0;cursor:pointer}.sgrow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.sum{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tot{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-radius:14px;background:linear-gradient(160deg,#15365f,#0f2747);border:1px solid var(--line2);margin-bottom:14px}
+.tot b{font-size:20px;color:var(--accent2)}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.idea{background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.idea img{width:100%;height:170px;object-fit:cover;background:#0a1220;display:block}
+.idea .body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.idea .gt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.idea .gt input{padding:7px 8px;font-size:13px}
+.lfetch{display:flex;gap:8px}.lfetch input{flex:1}
+#bPreview{max-width:120px;border-radius:10px;display:none;margin-top:8px}
+@media (max-width:560px){nav button{padding:7px 8px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo">TOFA<span>3D</span> <span class="muted small" style="color:var(--muted)">филамент</span></div>
+  <nav>
+    <button data-tab="stock" class="on">Склад</button>
+    <button data-tab="buy">Покупки</button>
+    <button data-tab="models">Модели</button>
+    <button data-tab="calc">Калькулятор</button>
+    <button data-tab="printer">Принтер</button>
+    <button data-tab="hist">История</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+</div></header>
+
+<main>
+  <div id="conn" class="note err" style="display:none;margin-bottom:14px"></div>
+
+  <!-- СКЛАД -->
+  <section id="stock" class="tab on">
+    <div class="stats">
+      <div class="stat"><span class="muted small">Катушек</span><b id="sCount">—</b></div>
+      <div class="stat"><span class="muted small">Филамента</span><b id="sWeight">—</b></div>
+      <div class="stat"><span class="muted small">Стоимость остатков</span><b id="sValue">—</b></div>
+      <div class="stat"><span class="muted small">Заканчиваются</span><b id="sLow">—</b></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <input id="q" placeholder="Поиск: PLA, чёрный, полка 2…" style="flex:1;min-width:170px">
+        <select id="matF" style="width:auto"></select>
+        <label class="row small" style="margin:0;gap:4px;width:auto"><input type="checkbox" id="showArch" style="width:auto"> архив</label>
+        <button class="btn" id="addSpool">+ Катушка</button>
+      </div>
+      <div id="spools" class="spools"></div>
+    </div>
+  </section>
+
+  <!-- ПОКУПКИ (из TOFA Life Hub) -->
+  <section id="buy" class="tab">
+    <div class="card">
+      <h2>Добавить филамент в покупки</h2>
+      <label>Ссылка на магазин (3DJake, Bambu Store…)</label>
+      <div class="lfetch"><input id="bLink" type="url" placeholder="https://www.3djake.hu/…"><button class="btn ghost" id="bFetch">⤓ Подтянуть</button></div>
+      <img id="bPreview" alt="" referrerpolicy="no-referrer">
+      <div class="grid g2" style="margin-top:12px">
+        <div><label>Название</label><input id="bName" placeholder="Bambu PLA Basic Black"></div>
+        <div><label>Материал</label><input id="bMat" list="materials" placeholder="PLA"></div>
+        <div><label>Цена за катушку, <span class="cur"></span></label><input id="bPrice" type="number" min="0"></div>
+        <div><label>Вес катушки, кг</label><input id="bKg" type="number" min="0" step="0.05" value="1"></div>
+        <div><label>Сколько катушек</label><input id="bQty" type="number" min="1" value="1"></div>
+        <div><label>Цвет</label><div class="row" style="flex-wrap:nowrap"><input id="bColor" type="color" value="#888888" style="width:52px;padding:2px"><input id="bBrand" list="brands" placeholder="Производитель"></div></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="bAdd">+ В список</button><span class="muted small" id="bNote"></span></div>
+    </div>
+    <div id="buyTot"></div>
+    <div class="card"><h2>К покупке</h2><div id="buyList"></div></div>
+    <div class="card" id="gotCard" style="display:none"><h2>Купил</h2><div id="gotList"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="bShelve">Купленное → на склад</button><button class="btn ghost" id="bClear">Убрать купленное</button></div>
+      <p class="muted small" style="margin-bottom:0">Каждая катушка станет отдельной записью на складе. Цвет и слот AMS можно поправить в карточке катушки.</p></div>
+  </section>
+
+  <!-- МОДЕЛИ -->
+  <section id="models" class="tab">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Нарезанные модели</h2>
+        <label class="btn" style="margin:0">+ Загрузить .3mf<input type="file" id="mFile" accept=".3mf" multiple hidden></label></div>
+      <div class="prog" id="mProg"><i></i></div>
+      <p class="muted small" style="margin-bottom:0">Bambu Studio → нарезать → Файл → Экспорт → «Экспорт нарезанного файла (всех) пластин» (<code>.gcode.3mf</code>).
+        «На принтер» кладёт файл на USB-флешку P2S — дальше на экране принтера: Файлы → выбрать → Печать. Расход спишется сам.</p>
+    </div>
+    <input id="mq" placeholder="Поиск модели…" style="margin-bottom:12px">
+    <div id="mList" class="models"></div>
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Идеи с MakerWorld</h2><span class="muted small" id="iCount"></span></div>
+      <p class="muted small">Модели, которые хочешь напечатать или продавать. Вставь ссылку — подтяну название, обложку, вес и время. Цена считается по твоим настройкам.</p>
+      <div class="lfetch"><input id="iLink" type="url" placeholder="https://makerworld.com/models/…"><button class="btn" id="iAdd">+ Добавить</button></div>
+    </div>
+    <div id="iList" class="ideas"></div>
+  </section>
+
+  <!-- КАЛЬКУЛЯТОР -->
+  <section id="calc" class="tab">
+    <div class="card">
+      <h2>Что печатаем</h2>
+      <div class="grid g2">
+        <div><label>Название заказа / модели</label><input id="cName" placeholder="Подставка для телефона"></div>
+        <div><label>Количество штук</label><input id="cQty" type="number" min="1" value="1"></div>
+      </div>
+      <h3>Филамент <span class="muted small">(граммы на 1 шт. из Bambu Studio)</span></h3>
+      <div id="mats"></div>
+      <button class="btn ghost" id="addMat">+ ещё катушка (AMS)</button>
+      <div class="grid g3" style="margin-top:14px">
+        <div><label>Время печати, ч</label><input id="cH" type="number" min="0" value="0"></div>
+        <div><label>мин</label><input id="cM" type="number" min="0" max="59" value="0"></div>
+        <div><label>Доп. расходы, <span class="cur"></span></label><input id="cExtra" type="number" min="0" value="0"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Расчёт</h2>
+      <table id="res"></table>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="saveDeduct">Сохранить и списать</button>
+        <button class="btn ghost" id="saveOnly">Только сохранить</button>
+      </div>
+      <div class="note" id="calcWarn" style="display:none;margin-top:10px">Принтер подключён и списывает сам — для печати на P2S жми «Только сохранить», иначе спишется дважды.</div>
+      <p class="muted small" style="margin-bottom:0">«Списать» уменьшит остаток выбранных катушек на граммы × количество штук.</p>
+    </div>
+  </section>
+
+  <!-- ПРИНТЕР -->
+  <section id="printer" class="tab">
+    <div class="card" id="pStatus"><span class="muted">Загрузка…</span></div>
+    <div class="card"><h2>AMS</h2><div id="pTrays" class="trays"></div>
+      <p class="muted small" style="margin-bottom:0">Катушки Bambu с RFID привязываются один раз — дальше приложение узнаёт их в любом слоте. Остальные привязывай к слоту, когда вставляешь.</p></div>
+    <div class="card" id="pLast" style="display:none"></div>
+  </section>
+
+  <!-- ИСТОРИЯ -->
+  <section id="hist" class="tab">
+    <div class="stats">
+      <div class="stat"><span class="muted small">Печатей за 30 дней</span><b id="h30n">—</b></div>
+      <div class="stat"><span class="muted small">Филамента за 30 дней</span><b id="h30g">—</b></div>
+      <div class="stat"><span class="muted small">Выручка за 30 дней</span><b id="h30p">—</b></div>
+      <div class="stat"><span class="muted small">Прибыль за 30 дней</span><b id="h30r">—</b></div>
+    </div>
+    <div class="card"><h2>Расчёты и печати</h2><div id="histList" class="muted small">Пока пусто</div></div>
+  </section>
+
+  <!-- НАСТРОЙКИ -->
+  <section id="settings" class="tab">
+    <div class="card">
+      <h2>Себестоимость</h2>
+      <div class="grid g2">
+        <div><label>Валюта</label><input data-s="currency"></div>
+        <div><label>Электричество, за кВт·ч</label><input data-s="kwh_price" type="number" step="0.1"></div>
+        <div><label>Мощность принтера, Вт</label><input data-s="printer_watt" type="number"></div>
+        <div><label>Износ принтера за час</label><input data-s="wear_per_hour" type="number"></div>
+        <div><label>Запас на брак, %</label><input data-s="fail_pct" type="number"></div>
+        <div><label>Наценка, %</label><input data-s="markup_pct" type="number"></div>
+        <div><label>Округлять цену до</label><input data-s="round_to" type="number"></div>
+        <div><label>«Заканчивается», если меньше, г</label><input data-s="low_grams" type="number"></div>
+        <div><label>Цена катушки по умолчанию</label><input data-s="default_price" type="number"></div>
+        <div><label>Вес катушки по умолчанию, г</label><input data-s="default_weight" type="number"></div>
+        <div><label>Курс евро (для цен из магазинов в €)</label><input data-s="eur_rate" type="number" step="0.1"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Наклейки</h2>
+      <div class="grid g2">
+        <div><label>Размер этикетки</label>
+          <select data-s="label_size">
+            <option value="50x30">50 × 30 мм</option><option value="40x30">40 × 30 мм</option>
+            <option value="50x15">50 × 15 мм</option><option value="57x30">лента 57 мм (57 × 30)</option>
+            <option value="57x40">лента 57 мм (57 × 40)</option>
+          </select></div>
+        <div><label>Адрес приложения для QR (пусто = текущий)</label><input data-s="public_url" placeholder="http://192.168.1.101:7913"></div>
+      </div>
+      <p class="muted small">QR на наклейке открывает карточку катушки. Если хочешь сканировать вне дома через Tailscale, впиши его адрес.</p>
+    </div>
+    <div class="card">
+      <h2>Принтер Bambu Lab (только чтение)</h2>
+      <div class="grid g2">
+        <div><label>IP принтера</label><input data-s="printer_ip" placeholder="192.168.1.10"></div>
+        <div><label>Код доступа</label><input data-s="printer_code" type="password" autocomplete="off"></div>
+        <div><label>Серийный номер (пусто = определить сам)</label><input data-s="printer_serial"></div>
+      </div>
+      <label class="row" style="margin-top:12px;gap:8px;color:var(--text)"><input type="checkbox" data-s="auto_deduct" style="width:auto"> Списывать филамент автоматически после печати</label>
+      <label class="row" style="margin-top:6px;gap:8px;color:var(--text)"><input type="checkbox" data-s="tg_notify" style="width:auto"> Уведомление в Telegram после печати</label>
+      <p class="muted small" style="margin-bottom:0">«Только локальная сеть» на принтере не включай — облако и удалённая печать продолжат работать.</p>
+    </div>
+    <div class="row">
+      <button class="btn" id="saveSet">Сохранить настройки</button>
+      <a class="btn ghost" href="api/export" download="tofa-filament-backup.json" style="text-decoration:none">Скачать резервную копию</a>
+    </div>
+  </section>
+</main>
+
+<!-- Окно катушки (создание / редактирование) -->
+<div class="modal" id="mEdit"><div class="card">
+  <div class="row" style="justify-content:space-between"><h2 id="eTitle" style="margin:0">Новая катушка</h2><button class="x" style="width:36px;height:36px" data-close>✕</button></div>
+  <h3>Из каталога Bambu Lab</h3>
+  <div class="grid g2">
+    <div><label>Материал</label><select id="catMat"></select></div>
+    <div><label>Цвет</label><div id="catColors" class="colors"></div></div>
+  </div>
+  <p class="muted small">Цвета примерные — при необходимости поправь вручную ниже.</p>
+  <h3>Данные катушки</h3>
+  <div class="grid g2">
+    <div><label>Производитель</label><input id="fBrand" list="brands"></div>
+    <div><label>Материал</label><input id="fMaterial" list="materials"></div>
+    <div><label>Название / цвет</label><input id="fName"></div>
+    <div><label>Цвет (HEX)</label><div class="row" style="flex-wrap:nowrap"><input id="fColor" type="color" style="width:52px;padding:2px"><input id="fColorTxt"></div></div>
+    <div><label>Вес пластика (нетто), г</label><input id="fNet" type="number"></div>
+    <div><label>Вес пустой катушки, г</label><input id="fSpoolW" type="number"></div>
+    <div><label>Остаток сейчас, г</label><input id="fRemain" type="number"></div>
+    <div><label>Цена катушки, <span class="cur"></span></label><input id="fPrice" type="number"></div>
+    <div><label>Где лежит</label><input id="fLoc" placeholder="Полка 2 / сушилка / AMS"></div>
+    <div><label>Слот AMS</label><select id="fSlot"></select></div>
+  </div>
+  <div style="margin-top:12px"><label>Заметки</label><textarea id="fNotes" rows="2"></textarea></div>
+  <div class="row" style="margin-top:14px"><button class="btn" id="eSave">Сохранить</button><button class="btn ghost" data-close>Отмена</button></div>
+  <datalist id="brands"><option>Bambu Lab</option><option>eSun</option><option>Elegoo</option><option>Sunlu</option><option>Polymaker</option><option>Prusament</option><option>Jayo</option><option>Kingroon</option></datalist>
+  <datalist id="materials"><option>PLA</option><option>PLA Matte</option><option>PLA Silk</option><option>PETG</option><option>PETG HF</option><option>ABS</option><option>ASA</option><option>TPU</option><option>PLA-CF</option><option>PETG-CF</option><option>PA-CF</option></datalist>
+</div></div>
+
+<!-- Карточка катушки -->
+<div class="modal" id="mSpool"><div class="card" id="spoolView"></div></div>
+
+<div class="toast" id="toast"></div>
+<script src="qrcode.js"></script>
+<script>
+/* ===================== каталог Bambu Lab (цвета примерные) ===================== */
+const CATALOG = {
+ "PLA Basic": {mat:"PLA", c:[["Jade White","#FFFFFF"],["Black","#000000"],["Gray","#8E9089"],["Light Gray","#D1D3D5"],["Silver","#A6A9AA"],["Red","#C12E1F"],["Maroon Red","#9D2235"],["Orange","#FF6A13"],["Pumpkin Orange","#FF9016"],["Yellow","#F4EE2A"],["Sunflower Yellow","#FEC600"],["Gold","#E4BD68"],["Bambu Green","#00AE42"],["Mistletoe Green","#3F8E43"],["Turquoise","#00B1B7"],["Cyan","#0086D6"],["Blue","#0A2989"],["Cobalt Blue","#0056B8"],["Purple","#5E43B7"],["Indigo Purple","#482960"],["Magenta","#EC008C"],["Pink","#F55A74"],["Hot Pink","#F5547C"],["Beige","#F7E6DE"],["Brown","#9D432C"],["Cocoa Brown","#6F5034"],["Bronze","#847D48"],["Blue Grey","#5B6579"],["Dark Gray","#545454"]]},
+ "PLA Matte": {mat:"PLA Matte", c:[["Ivory White","#FFFFFF"],["Charcoal","#000000"],["Ash Grey","#9B9EA0"],["Nardo Grey","#757575"],["Scarlet Red","#DE4343"],["Dark Red","#BB3D43"],["Mandarin Orange","#F99963"],["Lemon Yellow","#F7D959"],["Grass Green","#61C680"],["Dark Green","#68724D"],["Marine Blue","#0078BF"],["Dark Blue","#042F56"],["Lilac Purple","#AE96D4"],["Sakura Pink","#E8AFCF"],["Desert Tan","#E8DBB7"],["Latte Brown","#D3B7A7"],["Dark Brown","#7D6556"]]},
+ "PLA Silk+": {mat:"PLA Silk", c:[["Gold","#F4A925"],["Silver","#C8C8C8"],["Titan Gray","#5F6367"],["Champagne","#F3CFB2"],["Candy Red","#D02727"],["Rose Gold","#B76E79"],["Pink","#F7ADA6"],["Mint","#96DCB9"],["Blue","#008BDA"],["Purple","#8671CB"],["White","#FFFFFF"]]},
+ "PETG HF": {mat:"PETG HF", c:[["White","#FFFFFF"],["Black","#000000"],["Gray","#ADB1B2"],["Dark Gray","#515151"],["Red","#EB3A3A"],["Orange","#F75403"],["Yellow","#FFD00B"],["Cream","#F9DFB9"],["Green","#00AE42"],["Lime Green","#6EE53C"],["Forest Green","#39541A"],["Lake Blue","#1F79E5"],["Blue","#002E96"],["Peanut Brown","#875718"]]},
+ "ABS": {mat:"ABS", c:[["White","#FFFFFF"],["Black","#000000"],["Silver","#87909A"],["Red","#D32941"],["Orange","#FF6A13"],["Tangerine Yellow","#FFC72C"],["Bambu Green","#00AE42"],["Olive","#789D4A"],["Azure","#489FDF"],["Blue","#0A2CA5"],["Navy Blue","#0C2340"]]},
+ "ASA": {mat:"ASA", c:[["White","#FFFFFF"],["Black","#000000"],["Gray","#8A949E"],["Red","#E02928"],["Green","#00A6A0"],["Blue","#2140B4"]]},
+ "TPU 95A HF": {mat:"TPU", c:[["White","#FFFFFF"],["Black","#000000"],["Gray","#939393"],["Red","#C8102E"],["Yellow","#F3E600"],["Blue","#5898DD"]]},
+ "PLA-CF": {mat:"PLA-CF", c:[["Black","#000000"],["Burgundy Red","#951E23"],["Matcha Green","#5C9748"],["Royal Blue","#2842AD"],["Jeans Blue","#6E88BC"],["Lava Gray","#4D5054"]]},
+ "PETG-CF": {mat:"PETG-CF", c:[["Black","#000000"],["Titan Gray","#565656"],["Brick Red","#9F332A"],["Violet Purple","#583061"],["Indigo Blue","#324585"],["Malachite Green","#16B08E"]]}
+};
+
+/* ===================== утилиты ===================== */
+const SLOTS=["A1","A2","A3","A4","B1","B2","B3","B4","HT1","Внешняя"];
+let S = {}, spools = [], prints = [];
+const $ = id => document.getElementById(id);
+const fmt = (n,d=0) => Number(n||0).toLocaleString("ru-RU",{maximumFractionDigits:d,minimumFractionDigits:d});
+const money = n => fmt(n) + " " + (S.currency||"Ft");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";clearTimeout(el._t);el._t=setTimeout(()=>el.style.display="none",2600);}
+async function api(path, method="GET", body){
+  const r = await fetch("api/"+path, {method, headers:{"Content-Type":"application/json"}, body: body?JSON.stringify(body):undefined});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+const perG = s => (s.price ?? S.default_price) / (s.net_weight || S.default_weight || 1000);
+const spoolLabel = s => `${s.brand?s.brand+" ":""}${s.material} ${s.name}`.trim();
+
+/* ===================== навигация ===================== */
+function showTab(id){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id===id));
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{
+  if(e.target===m||e.target.hasAttribute("data-close")) closeModal(m.id);
+}));
+function openModal(id){$(id).classList.add("on")}
+function closeModal(id){$(id).classList.remove("on"); if(id==="mSpool" && location.hash.startsWith("#spool")) history.replaceState(null,"",location.pathname);}
+
+/* ===================== загрузка ===================== */
+async function loadAll(){
+  try{
+    [S, spools, prints] = await Promise.all([api("settings"), api("spools"), api("prints")]);
+    $("conn").style.display="none";
+  }catch(e){ $("conn").style.display="block"; $("conn").textContent="Нет связи с сервером: "+e.message; return; }
+  document.querySelectorAll(".cur").forEach(e=>e.textContent=S.currency);
+  fillSettings(); renderStock(); renderMats(); renderHist(); route(); loadPrinter(); loadShop(); loadIdeas();
+}
+
+/* ===================== склад ===================== */
+function renderStock(){
+  const active = spools.filter(s=>!s.archived);
+  const mats=[...new Set(spools.map(s=>s.material))].sort();
+  const mf=$("matF"), cur=mf.value;
+  mf.innerHTML='<option value="">Все материалы</option>'+mats.map(m=>`<option ${m===cur?"selected":""}>${esc(m)}</option>`).join("");
+  const q=$("q").value.toLowerCase(), arch=$("showArch").checked;
+  const list=spools.filter(s=>(arch||!s.archived)&&(!mf.value||s.material===mf.value)&&
+     (!q||[s.brand,s.material,s.name,s.location,s.ams_slot,s.notes,"#"+s.id].join(" ").toLowerCase().includes(q)))
+     .sort((a,b)=>a.archived-b.archived||a.remaining-b.remaining);
+  $("sCount").textContent=active.length;
+  $("sWeight").textContent=fmt(active.reduce((a,s)=>a+s.remaining,0)/1000,2)+" кг";
+  $("sValue").textContent=money(active.reduce((a,s)=>a+s.remaining*perG(s),0));
+  $("sLow").textContent=active.filter(s=>s.remaining<S.low_grams).length;
+  $("spools").innerHTML=list.length?list.map(s=>{
+    const pct=Math.max(0,Math.min(100,s.remaining/(s.net_weight||1000)*100));
+    const col=pct<20?"var(--bad)":pct<45?"var(--warn)":"var(--ok)";
+    return `<div class="spool" data-id="${s.id}" style="${s.archived?"opacity:.5":""}">
+      <div class="sw" style="background:${esc(s.color_hex)}"></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:650">${esc(s.name||s.material)}</div>
+        <div class="muted small">${esc(s.material)}${s.brand?" · "+esc(s.brand):""} · #${s.id}</div>
+        <div class="meter"><i style="width:${pct}%;background:${col}"></i></div>
+        <div class="row small" style="justify-content:space-between"><span>${fmt(s.remaining)} г из ${fmt(s.net_weight)}</span><span class="muted">${fmt(perG(s),1)} ${esc(S.currency)}/г</span></div>
+        ${s.remaining<S.low_grams&&!s.archived?'<span class="tag low">заканчивается</span>':""}
+        ${s.ams_slot?`<span class="tag ams">AMS ${esc(s.ams_slot)}</span>`:""}
+        ${s.location?`<span class="tag">${esc(s.location)}</span>`:""}
+        ${s.archived?'<span class="tag">архив</span>':""}
+      </div></div>`;}).join(""):'<div class="muted">Катушек пока нет. Нажми «+ Катушка».</div>';
+  document.querySelectorAll(".spool").forEach(el=>el.onclick=()=>{location.hash="spool/"+el.dataset.id;});
+}
+$("q").oninput=renderStock; $("matF").onchange=renderStock; $("showArch").onchange=renderStock;
+
+/* ===================== создание / редактирование ===================== */
+let editId=null;
+$("fSlot").innerHTML='<option value="">—</option>'+SLOTS.map(x=>`<option>${x}</option>`).join("");
+$("catMat").innerHTML='<option value="">— не из каталога —</option>'+Object.keys(CATALOG).map(k=>`<option>${k}</option>`).join("");
+$("catMat").onchange=()=>{
+  const c=CATALOG[$("catMat").value];
+  $("catColors").innerHTML=c?c.c.map(([n,h])=>`<button type="button" title="${n}" data-n="${n}" data-h="${h}" style="background:${h}"></button>`).join(""):"";
+  if(c){$("fBrand").value="Bambu Lab";$("fMaterial").value=c.mat;}
+  document.querySelectorAll("#catColors button").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll("#catColors button").forEach(x=>x.classList.remove("sel")); b.classList.add("sel");
+    $("fName").value=b.dataset.n; setColor(b.dataset.h);
+  });
+};
+function setColor(h){$("fColor").value=h;$("fColorTxt").value=h;}
+$("fColor").oninput=()=>$("fColorTxt").value=$("fColor").value;
+$("fColorTxt").oninput=()=>{if(/^#[0-9a-f]{6}$/i.test($("fColorTxt").value))$("fColor").value=$("fColorTxt").value;};
+$("fNet").oninput=()=>{ if(!editId) $("fRemain").value=$("fNet").value; };
+
+function openEdit(s){
+  editId=s?s.id:null;
+  $("eTitle").textContent=s?`Катушка #${s.id}`:"Новая катушка";
+  $("catMat").value=""; $("catColors").innerHTML="";
+  $("fBrand").value=s?.brand??""; $("fMaterial").value=s?.material??"PLA"; $("fName").value=s?.name??"";
+  setColor(s?.color_hex??"#888888");
+  $("fNet").value=s?.net_weight??S.default_weight; $("fSpoolW").value=s?.spool_weight??250;
+  $("fRemain").value=s?.remaining??S.default_weight; $("fPrice").value=s?.price??"";
+  $("fLoc").value=s?.location??""; $("fSlot").value=s?.ams_slot??""; $("fNotes").value=s?.notes??"";
+  closeModal("mSpool"); openModal("mEdit");
+}
+$("addSpool").onclick=()=>openEdit(null);
+$("eSave").onclick=async()=>{
+  const d={brand:$("fBrand").value,material:$("fMaterial").value||"PLA",name:$("fName").value,color_hex:$("fColorTxt").value,
+    net_weight:$("fNet").value,spool_weight:$("fSpoolW").value,remaining:$("fRemain").value,price:$("fPrice").value,
+    location:$("fLoc").value,ams_slot:$("fSlot").value,notes:$("fNotes").value};
+  try{
+    if(d.ams_slot){ for(const o of spools.filter(x=>x.ams_slot===d.ams_slot&&x.id!==editId)) await api("spools/"+o.id,"PUT",{ams_slot:""}); }
+    const r=editId?await api("spools/"+editId,"PUT",d):await api("spools","POST",d);
+    closeModal("mEdit"); toast("Сохранено ✔"); await loadAll(); location.hash="spool/"+r.id;
+  }catch(e){toast("Ошибка: "+e.message);}
+};
+
+/* ===================== карточка катушки ===================== */
+async function openSpool(id){
+  let s; try{ s=await api("spools/"+id);}catch(e){toast(e.message);return;}
+  const pct=Math.max(0,Math.min(100,s.remaining/(s.net_weight||1000)*100));
+  $("spoolView").innerHTML=`
+   <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+     <div class="row" style="flex-wrap:nowrap"><div class="sw" style="background:${esc(s.color_hex)}"></div>
+       <div><h2 style="margin:0">${esc(s.name||s.material)}</h2><div class="muted small">${esc(s.material)}${s.brand?" · "+esc(s.brand):""} · #${s.id}</div></div></div>
+     <button class="x" style="width:36px;height:36px;flex:none" data-close>✕</button></div>
+   <div class="meter" style="height:10px;margin-top:14px"><i style="width:${pct}%;background:${pct<20?"var(--bad)":pct<45?"var(--warn)":"var(--ok)"}"></i></div>
+   <div class="row" style="justify-content:space-between"><b>${fmt(s.remaining)} г из ${fmt(s.net_weight)}</b><span class="muted">${fmt(perG(s),1)} ${esc(S.currency)}/г · ≈ ${money(s.remaining*perG(s))}</span></div>
+   <div>${s.ams_slot?`<span class="tag ams">AMS ${esc(s.ams_slot)}</span>`:""}${s.location?`<span class="tag">${esc(s.location)}</span>`:""}</div>
+   ${s.notes?`<p class="small">${esc(s.notes)}</p>`:""}
+   <h3>Быстрые действия</h3>
+   <div class="grid g2">
+     <div><label>Списать вручную, г</label><div class="row" style="flex-wrap:nowrap"><input id="uG" type="number" min="0" placeholder="напр. 35"><button class="btn" id="uBtn">−</button></div></div>
+     <div><label>Взвесить: вес на весах, г</label><div class="row" style="flex-wrap:nowrap"><input id="wG" type="number" min="0" placeholder="катушка целиком"><button class="btn ghost" id="wBtn">OK</button></div></div>
+     <div><label>Поставить в AMS</label><div class="row" style="flex-wrap:nowrap"><select id="aSlot"><option value="">— вынута —</option>${SLOTS.map(x=>`<option ${x===s.ams_slot?"selected":""}>${x}</option>`).join("")}</select><button class="btn ghost" id="aBtn">OK</button></div></div>
+   </div>
+   <h3>Наклейка</h3>
+   <canvas class="label" id="lbl"></canvas>
+   <div class="row" style="margin-top:8px"><button class="btn" id="lSave">Сохранить PNG</button><button class="btn ghost" id="lShare" style="display:none">Поделиться → ORICO</button></div>
+   <p class="muted small">Сохрани картинку и распечатай её в приложении принтера как фото.</p>
+   <h3>История</h3>
+   <div>${(s.usage||[]).length?(s.usage).map(u=>`<div class="list-item"><span>${esc(u.reason||"списание")}<br><span class="muted small">${new Date(u.ts*1000).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}</span></span><b>${u.grams>=0?"−":"+"}${fmt(Math.abs(u.grams),1)} г</b></div>`).join(""):'<span class="muted small">Пока ничего не списывалось</span>'}</div>
+   <div class="row" style="margin-top:16px">
+     <button class="btn ghost" id="sEdit">Редактировать</button>
+     <button class="btn ghost" id="sBuy">🛒 Купить ещё</button>
+     <button class="btn ghost" id="sArch">${s.archived?"Вернуть из архива":"В архив"}</button>
+     <button class="btn danger" id="sDel">Удалить</button></div>`;
+  openModal("mSpool");
+  drawLabel(s);
+  $("uBtn").onclick=async()=>{const g=parseFloat($("uG").value);if(!g)return;await api(`spools/${id}/use`,"POST",{grams:g,reason:"вручную"});toast("Списано");await loadAll();openSpool(id);};
+  $("wBtn").onclick=async()=>{const g=parseFloat($("wG").value);if(!g)return;const r=await api(`spools/${id}/weigh`,"POST",{gross:g});toast(`Остаток ${fmt(r.remaining)} г`);await loadAll();openSpool(id);};
+  $("aBtn").onclick=async()=>{const v=$("aSlot").value;
+    for(const o of spools.filter(x=>v&&x.ams_slot===v&&x.id!==s.id)) await api("spools/"+o.id,"PUT",{ams_slot:""});
+    await api("spools/"+id,"PUT",{ams_slot:v}); toast(v?"Слот "+v:"Вынута из AMS"); await loadAll(); openSpool(id);};
+  $("sEdit").onclick=()=>openEdit(s);
+  $("sBuy").onclick=async()=>{const link=((s.notes||"").match(/https?:\/\/\S+/)||[""])[0];
+    await api("shop","POST",{name:s.name||s.material,material:s.material,brand:s.brand,color_hex:s.color_hex,price:s.price||S.default_price,kg:(s.net_weight||1000)/1000,qty:1,link});
+    toast("Добавлено в «Покупки»");await loadShop();};
+  $("sArch").onclick=async()=>{await api("spools/"+id,"PUT",{archived:!s.archived,ams_slot:""});await loadAll();openSpool(id);};
+  $("sDel").onclick=async()=>{if(!confirm(`Удалить катушку #${id} и её историю?`))return;await api("spools/"+id,"DELETE");closeModal("mSpool");await loadAll();};
+  $("lSave").onclick=()=>{const a=document.createElement("a");a.href=$("lbl").toDataURL("image/png");a.download=`spool-${s.id}.png`;a.click();};
+  $("lbl").toBlob(b=>{const f=new File([b],`spool-${s.id}.png`,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){$("lShare").style.display="";$("lShare").onclick=()=>navigator.share({files:[f]});}});
+}
+
+/* ===================== наклейка (монохром, 203 dpi = 8 точек/мм) ===================== */
+function drawLabel(s){
+  const [wmm,hmm]=(S.label_size||"50x30").split("x").map(Number), k=8;
+  const W=wmm*k,H=hmm*k,c=$("lbl"),x=c.getContext("2d");
+  c.width=W;c.height=H;x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";
+  const base=(S.public_url||location.origin+location.pathname).replace(/\/$/,"");
+  const qr=qrcode(0,"M");qr.addData(`${base}/#spool/${s.id}`);qr.make();
+  const n=qr.getModuleCount(),pad=k*1.5,qs=H-2*pad,cell=Math.floor(qs/n),qw=cell*n,qy=Math.round((H-qw)/2);
+  for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(qr.isDark(r,col))x.fillRect(pad+col*cell,qy+r*cell,cell,cell);
+  const tx=pad+qw+k*1.5,tw=W-tx-pad;
+  const fit=(t,size,weight)=>{let sz=size+1;do{sz--;x.font=`${weight} ${sz}px sans-serif`;}while(x.measureText(t).width>tw&&sz>8);return sz;};
+  const lines = hmm<20
+    ? [[`#${s.id} ${s.material}`,H*0.38,"bold"],[s.name||"",H*0.3,"normal"]]
+    : [[s.material,H*0.2,"bold"],[s.name||"",H*0.14,"normal"],[s.brand||"",H*0.11,"normal"],[`#${s.id} · ${fmt(s.net_weight)} г`,H*0.13,"bold"]];
+  let y=pad; x.textBaseline="top";
+  for(const [t,sz,w] of lines){ if(!t) continue; const fs=fit(t,Math.round(sz),w); x.fillText(t,tx,y); y+=fs*1.18; }
+}
+
+/* ===================== калькулятор ===================== */
+let rows=[{spool:"",g:0}];
+function renderMats(){
+  const opts=spools.filter(s=>!s.archived).map(s=>`<option value="${s.id}">#${s.id} ${esc(spoolLabel(s))} (${fmt(s.remaining)} г)${s.ams_slot?" · "+esc(s.ams_slot):""}</option>`).join("");
+  $("mats").innerHTML=rows.map((r,i)=>`<div class="mat-row"><select data-i="${i}" class="ms"><option value="">— катушка —</option>${opts}</select>
+    <input data-i="${i}" class="mg" type="number" min="0" step="0.1" placeholder="г" value="${r.g||""}"><button class="x" data-i="${i}">✕</button></div>`).join("");
+  document.querySelectorAll(".ms").forEach(el=>{el.value=rows[el.dataset.i].spool;el.onchange=e=>{rows[e.target.dataset.i].spool=e.target.value;calc();};});
+  document.querySelectorAll(".mg").forEach(el=>el.oninput=e=>{rows[e.target.dataset.i].g=parseFloat(e.target.value)||0;calc();});
+  document.querySelectorAll(".mat-row .x").forEach(el=>el.onclick=e=>{rows.splice(e.target.dataset.i,1);if(!rows.length)rows=[{spool:"",g:0}];renderMats();});
+  calc();
+}
+$("addMat").onclick=()=>{rows.push({spool:"",g:0});renderMats();};
+["cH","cM","cExtra","cQty"].forEach(id=>$(id).oninput=calc);
+let last=null;
+function calc(){
+  const qty=Math.max(1,parseInt($("cQty").value)||1), hours=(parseFloat($("cH").value)||0)+(parseFloat($("cM").value)||0)/60;
+  let mat=0,grams=0;
+  rows.forEach(r=>{const s=spools.find(x=>String(x.id)===String(r.spool));mat+=r.g*(s?perG(s):S.default_price/S.default_weight);grams+=r.g;});
+  const elec=hours*S.printer_watt/1000*S.kwh_price, wear=hours*S.wear_per_hour, extra=parseFloat($("cExtra").value)||0;
+  const base=mat+elec+wear, failC=base*S.fail_pct/100, one=base+failC+extra, total=one*qty;
+  let price=total*(1+S.markup_pct/100); if(S.round_to>0) price=Math.ceil(price/S.round_to)*S.round_to;
+  last={qty,hours,grams:grams*qty,cost:total,price};
+  const L=(t,v)=>`<tr><td>${t}</td><td>${v}</td></tr>`;
+  $("res").innerHTML=L(`Филамент (${fmt(grams,1)} г)`,money(mat))+L(`Электричество (${fmt(hours,2)} ч)`,money(elec))+L("Износ принтера",money(wear))+
+    L(`Запас на брак ${S.fail_pct}%`,money(failC))+(extra?L("Доп. расходы",money(extra)):"")+(qty>1?L("За 1 шт.",money(one)):"")+
+    `<tr class="total"><td>Себестоимость${qty>1?` × ${qty}`:""}</td><td>${money(total)}</td></tr>`+
+    `<tr class="price"><td>Цена (+${S.markup_pct}%)</td><td>${money(price)}</td></tr>`+
+    `<tr><td class="muted small">Прибыль</td><td class="muted small">${money(price-total)}</td></tr>`;
+  $("saveDeduct").disabled=!rows.some(r=>r.spool&&r.g>0);
+}
+async function savePrint(deduct){
+  const items=rows.filter(r=>r.g>0).map(r=>({spool_id:r.spool?Number(r.spool):null,grams:r.g}));
+  if(deduct){const txt=items.filter(i=>i.spool_id).map(i=>`#${i.spool_id}: −${fmt(i.grams*last.qty,1)} г`).join("\n");
+    if(!confirm("Списать со склада?\n\n"+txt))return;}
+  try{await api("prints","POST",{name:$("cName").value,qty:last.qty,hours:last.hours,grams:last.grams,cost:last.cost,price:last.price,items,deduct});
+    toast(deduct?"Сохранено и списано ✔":"Сохранено ✔"); await loadAll();}catch(e){toast("Ошибка: "+e.message);}
+}
+$("saveDeduct").onclick=()=>savePrint(true); $("saveOnly").onclick=()=>savePrint(false);
+
+/* ===================== история ===================== */
+function renderHist(){
+  const since=Date.now()/1000-30*86400, p30=prints.filter(p=>p.ts>since);
+  $("h30n").textContent=p30.length; $("h30g").textContent=fmt(p30.reduce((a,p)=>a+p.grams,0))+" г";
+  $("h30p").textContent=money(p30.reduce((a,p)=>a+p.price,0)); $("h30r").textContent=money(p30.filter(p=>p.price>0).reduce((a,p)=>a+p.price-p.cost,0));
+  $("histList").innerHTML=prints.length?prints.map(p=>`<div class="list-item"><div><b>${p.source==="printer"?"🖨 ":""}${esc(p.name)}</b>${p.qty>1?` × ${p.qty}`:""}<br>
+    <span class="muted">${new Date(p.ts*1000).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})} · ${fmt(p.grams,1)} г · ${fmt(p.hours,1)} ч${p.deducted?" · списано":""}${p.note?" · "+esc(p.note):""}</span></div>
+    <div style="text-align:right"><b>${p.price?money(p.price):"—"}</b><br><span class="muted">себест. ${money(p.cost)}</span><br><a href="#" data-del="${p.id}" class="muted small">удалить</a></div></div>`).join(""):"Пока пусто";
+  document.querySelectorAll("[data-del]").forEach(a=>a.onclick=async e=>{e.preventDefault();const p=prints.find(x=>String(x.id)===a.dataset.del);
+    if(!confirm("Удалить запись?"))return;const back=p&&p.deducted&&confirm("Вернуть списанный филамент на склад?");
+    await api("prints/"+a.dataset.del+(back?"?restore=1":""),"DELETE");await loadAll();});
+}
+
+/* ===================== настройки ===================== */
+function fillSettings(){document.querySelectorAll("[data-s]").forEach(el=>{if(el.type==="checkbox")el.checked=!!S[el.dataset.s];else el.value=S[el.dataset.s]??"";});}
+$("saveSet").onclick=async()=>{
+  const d={};document.querySelectorAll("[data-s]").forEach(el=>{const k=el.dataset.s;d[k]=el.type==="checkbox"?el.checked:["currency","label_size","public_url","printer_ip","printer_code","printer_serial"].includes(k)?el.value.trim():(parseFloat(el.value)||0);});
+  try{S=await api("settings","PUT",d);toast("Настройки сохранены");await loadAll();}catch(e){toast("Ошибка: "+e.message);}
+};
+
+/* ===================== модели ===================== */
+let modelsList=[],hlModel=null;
+const hm=sec=>{const h=Math.floor(sec/3600),m=Math.round(sec%3600/60);return (h?h+" ч ":"")+m+" мин";};
+const btype=t=>{t=(t||"").toUpperCase();for(const k of["PETG","PLA","ABS","ASA","TPU","PA","PC"])if(t.includes(k))return k;return t;};
+function gramPrice(type){
+  const pool=spools.filter(s=>!s.archived&&btype(s.material)===btype(type));
+  return pool.length?pool.reduce((a,s)=>a+perG(s),0)/pool.length:S.default_price/(S.default_weight||1000);
+}
+function estimate(pl){
+  const h=pl.seconds/3600, mat=pl.filaments.reduce((a,f)=>a+f.grams*gramPrice(f.type),0);
+  const base=mat+h*S.printer_watt/1000*S.kwh_price+h*S.wear_per_hour, cost=base*(1+S.fail_pct/100);
+  let price=cost*(1+S.markup_pct/100); if(S.round_to>0)price=Math.ceil(price/S.round_to)*S.round_to;
+  return {cost,price};
+}
+function stockFor(f){
+  const pool=spools.filter(s=>!s.archived&&btype(s.material)===btype(f.type));
+  const rgb=h=>[1,3,5].map(i=>parseInt((h||"#808080").substr(i,2),16)||0);
+  const d=s=>{const a=rgb(s.color_hex),b=rgb(f.color);return a.reduce((x,v,i)=>x+(v-b[i])**2,0);};
+  return pool.sort((a,b)=>d(a)-d(b))[0];
+}
+async function loadModels(){ try{modelsList=await api("models");}catch(e){return;} renderModels(); }
+function renderModels(){
+  const q=$("mq").value.toLowerCase();
+  const list=modelsList.filter(m=>!q||[m.name,m.product,m.notes].join(" ").toLowerCase().includes(q));
+  $("mList").innerHTML=list.length?list.map(m=>{
+    const p1=m.plates.find(p=>p.thumb);
+    return `<div class="model ${hlModel==m.id?"hl":""}" id="model-${m.id}">
+      ${p1?`<img loading="lazy" src="api/models/${m.id}/thumb/${p1.index}" alt="">`:""}
+      <div class="body"><b>${esc(m.name)}</b> <span class="muted small">#${m.id}</span>
+        ${m.product?`<br><span class="tag ams">${esc(m.product)}</span>`:""}
+        <div class="muted small" style="margin:4px 0 6px">${m.printed?`напечатано ${m.printed} раз · `:""}${m.sent_at?"на флешке принтера с "+new Date(m.sent_at*1000).toLocaleDateString("ru-RU"):"ещё не отправлялась"}</div>
+        ${m.notes?`<p class="small" style="margin:0 0 6px">${esc(m.notes)}</p>`:""}
+        ${m.plates.map(p=>{const e=estimate(p),miss=p.filaments.filter(f=>!stockFor(f));
+          return `<div class="plate"><div class="row small" style="justify-content:space-between"><b>${m.plates.length>1?"Пластина "+p.index:"Печать"}</b><span>${hm(p.seconds)} · ${fmt(p.grams,1)} г</span></div>
+          <div class="small" style="margin:4px 0">${p.filaments.map(f=>`<span class="fdot" style="background:${esc(f.color)}"></span>${esc(f.type)} ${fmt(f.grams,1)} г`).join(" &nbsp;")}</div>
+          <div class="row small" style="justify-content:space-between"><span class="muted">себест. ${money(e.cost)}</span><b style="color:var(--accent)">цена ≈ ${money(e.price)}</b></div>
+          ${miss.length?`<div class="small" style="color:var(--warn)">нет на складе: ${miss.map(f=>esc(f.type)).join(", ")}</div>`:""}
+          <button class="btn ghost sm" style="margin-top:6px" data-calc="${m.id}:${p.index}">→ в калькулятор</button></div>`;}).join("")}
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm" data-send="${m.id}">На принтер</button>
+          <button class="btn ghost sm" data-edit="${m.id}">Изменить</button>
+          <a class="btn ghost sm" style="text-decoration:none" href="api/models/${m.id}/file">Скачать</a>
+          <button class="btn danger sm" data-mdel="${m.id}">✕</button></div>
+      </div></div>`;}).join(""):'<div class="muted">Моделей пока нет — загрузи первый .gcode.3mf.</div>';
+  document.querySelectorAll("[data-send]").forEach(b=>b.onclick=async()=>{
+    b.disabled=true;b.textContent="Отправляю…";
+    try{const r=await api(`models/${b.dataset.send}/send`,"POST");toast("На флешке: "+r.name);await loadModels();}
+    catch(e){toast("Ошибка: "+e.message);b.disabled=false;b.textContent="На принтер";}});
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{
+    const m=modelsList.find(x=>x.id==b.dataset.edit);
+    const name=prompt("Название",m.name); if(name===null)return;
+    const product=prompt("Товар на сайте (название или артикул)",m.product||""); if(product===null)return;
+    const notes=prompt("Заметка (сопло, настройки, цвет…)",m.notes||""); if(notes===null)return;
+    await api("models/"+m.id,"PUT",{name,product,notes});loadModels();});
+  document.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=async()=>{
+    if(!confirm("Удалить модель с сервера?"))return; await api("models/"+b.dataset.mdel,"DELETE"); loadModels();});
+  document.querySelectorAll("[data-calc]").forEach(b=>b.onclick=()=>{
+    const [id,pi]=b.dataset.calc.split(":").map(Number),m=modelsList.find(x=>x.id===id),p=m.plates.find(x=>x.index===pi);
+    rows=p.filaments.map(f=>{const sp=stockFor(f);return {spool:sp?String(sp.id):"",g:f.grams};});
+    $("cName").value=m.name+(m.plates.length>1?` (пл. ${pi})`:""); $("cQty").value=1;
+    $("cH").value=Math.floor(p.seconds/3600); $("cM").value=Math.round(p.seconds%3600/60);
+    renderMats(); showTab("calc"); window.scrollTo(0,0);});
+}
+$("mq").oninput=renderModels;
+document.querySelector('nav button[data-tab="models"]').addEventListener("click",loadModels);
+$("mFile").onchange=async e=>{
+  const files=[...e.target.files]; e.target.value="";
+  for(const f of files){
+    await new Promise(res=>{
+      const x=new XMLHttpRequest(); x.open("POST","api/models"); x.setRequestHeader("X-Filename",encodeURIComponent(f.name));
+      $("mProg").style.display="block";
+      x.upload.onprogress=ev=>{if(ev.lengthComputable)$("mProg").firstElementChild.style.width=(ev.loaded/ev.total*100)+"%";};
+      x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(_){}
+        toast(x.status<300?"Загружено: "+j.name:"Ошибка: "+(j.error||x.status)); res();};
+      x.onerror=()=>{toast("Ошибка сети");res();}; x.send(f);});
+  }
+  $("mProg").style.display="none"; loadModels();
+};
+
+/* ===================== принтер ===================== */
+const GS={IDLE:"Ожидание",PREPARE:"Подготовка",SLICING:"Нарезка",RUNNING:"Печать",PAUSE:"Пауза",FINISH:"Готово",FAILED:"Остановлена / ошибка"};
+let P=null,lastRes=0;
+async function loadPrinter(){
+  try{P=await api("printer");}catch(e){return;}
+  const on=P.connected, st=P.gcode_state||"";
+  $("calcWarn").style.display=on&&S.auto_deduct?"block":"none";
+  let h=`<div class="row" style="justify-content:space-between"><h2 style="margin:0"><span class="dot ${on?"on":""}"></span>P2S ${on?"":"— нет связи"}</h2>
+    <button class="btn ghost" id="pRe" style="padding:6px 10px">↻</button></div>`;
+  if(!on) h+=`<p class="muted small">${esc(P.error||"")}${P.error==="не настроен"?" — заполни IP и код доступа в «Настройках».":""}</p>`;
+  else{
+    const pct=P.mc_percent||0, active=["RUNNING","PAUSE","PREPARE"].includes(st);
+    h+=`<p style="margin:10px 0 4px"><b>${GS[st]||st||"—"}</b>${P.subtask_name&&st!=="IDLE"?" · "+esc(P.subtask_name):""}</p>`;
+    if(active) h+=`<div class="meter" style="height:10px"><i style="width:${pct}%;background:var(--accent)"></i></div>
+      <div class="row small muted" style="justify-content:space-between"><span>${pct}% · слой ${P.layer_num??"?"}/${P.total_layer_num??"?"}</span><span>осталось ${Math.floor((P.mc_remaining_time||0)/60)} ч ${(P.mc_remaining_time||0)%60} мин</span></div>`;
+    h+=`<p class="muted small" style="margin-bottom:0">Сопло ${fmt(P.nozzle_temper)}° · стол ${fmt(P.bed_temper)}°${P.tray_now?" · подаёт "+esc(P.tray_now):""} · S/N ${esc(P.serial)}</p>`;
+  }
+  $("pStatus").innerHTML=h; $("pRe").onclick=async()=>{await api("printer/reconnect","POST");toast("Переподключаюсь…");};
+  const act=spools.filter(s=>!s.archived);
+  if(!$("pTrays").contains(document.activeElement)) $("pTrays").innerHTML=(P.trays||[]).length?P.trays.map(t=>`<div class="tray ${t.slot===P.tray_now?"now":""}">
+    <div class="row" style="flex-wrap:nowrap"><div class="sw" style="width:34px;height:34px;background:${t.empty?"transparent":esc(t.color||"#888")};${t.empty?"border-style:dashed":""}"></div>
+    <div><b>${esc(t.slot)}</b> ${t.empty?'<span class="muted">пусто</span>':esc(t.name||t.type)}<br><span class="muted small">${t.remain!=null?t.remain+"% по метке":(t.empty?"":"без RFID")}${t.uuid?" · RFID":""}</span></div></div>
+    <select data-slot="${esc(t.slot)}" data-uuid="${esc(t.uuid)}"><option value="">— катушка не привязана —</option>
+      ${act.map(s=>`<option value="${s.id}" ${t.spool&&t.spool.id===s.id?"selected":""}>#${s.id} ${esc(s.material)} ${esc(s.name)} (${fmt(s.remaining)} г)</option>`).join("")}</select></div>`).join("")
+    :'<span class="muted small">Данных об AMS пока нет.</span>';
+  document.querySelectorAll("#pTrays select").forEach(el=>el.onchange=async()=>{
+    await api("printer/link","POST",{slot:el.dataset.slot,spool_id:el.value?Number(el.value):null,uuid:el.dataset.uuid});
+    toast(el.value?"Привязано":"Отвязано"); await loadAll();});
+  const r=P.last_result;
+  if(r){$("pLast").style.display="";
+    $("pLast").innerHTML=`<h2>Последняя печать</h2><p style="margin:0 0 8px"><b>${esc(r.name)}</b> · ${r.result==="FINISH"?"готово":"остановлена"} · ${fmt(r.grams,1)} г
+      <br><span class="muted small">${new Date(r.ts*1000).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})} · ${esc(r.method||r.note||"")}</span></p>`+
+      (r.items||[]).map(i=>`<div class="list-item"><span>${esc(i.slot||"?")} ${i.spool_id?"→ #"+i.spool_id:'<span style="color:var(--bad)">не привязан</span>'}</span><b>−${fmt(i.grams,1)} г</b></div>`).join("");
+    if(lastRes&&r.ts>lastRes){toast("Печать списана со склада");loadAll();} lastRes=r.ts;}
+}
+setInterval(()=>{if(!document.hidden&&(document.getElementById("printer").classList.contains("on")||document.getElementById("calc").classList.contains("on")))loadPrinter();},5000);
+document.querySelector('nav button[data-tab="printer"]').addEventListener("click",loadPrinter);
+
+/* ===================== покупки филамента (из TOFA Life Hub) ===================== */
+let shop=[],ideas=[],bImg="";
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return""}};
+async function loadShop(){try{shop=await api("shop");}catch(e){return;}renderShop();}
+function shopRow(i){
+  const sum=(i.price||0)*Math.max(1,i.qty||1),sub=[i.material,i.qty>1?i.qty+" кат.":"",i.kg&&i.kg!==1?i.kg+" кг":"",i.link?"🔗 "+esc(host(i.link)):""].filter(Boolean).join(" · ");
+  return `<div class="srow ${i.done?"done":""}"><button class="sck" data-tg="${i.id}">${i.done?"✓":""}</button>
+    <div class="thumb">${i.img?`<img src="${esc(i.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:`<span style="width:26px;height:26px;border-radius:50%;background:${esc(i.color_hex)}"></span>`}</div>
+    <div class="sgrow" data-open="${i.id}"><b>${esc(i.name)}</b><span class="muted small">${sub}</span></div>
+    <span class="sum">${sum?money(sum):'<i class="muted">цена?</i>'}</span><button class="x" style="width:32px;height:32px" data-sdel="${i.id}">✕</button></div>`;
+}
+function renderShop(){
+  const todo=shop.filter(i=>!i.done),got=shop.filter(i=>i.done),tot=l=>l.reduce((a,i)=>a+(i.price||0)*Math.max(1,i.qty||1),0);
+  $("buyList").innerHTML=todo.map(shopRow).join("")||'<span class="muted small">Пусто. Вставь ссылку на филамент выше — цена и фото подтянутся.</span>';
+  $("buyTot").innerHTML=todo.length?`<div class="tot"><span>К покупке · ${todo.length} поз. · ${todo.reduce((a,i)=>a+Math.max(1,i.qty||1),0)} кат.</span><b>${money(tot(todo))}</b></div>`:"";
+  $("gotCard").style.display=got.length?"":"none";$("gotList").innerHTML=got.map(shopRow).join("");
+  const b=document.querySelector('nav button[data-tab="buy"]');b.textContent=todo.length?`Покупки · ${todo.length}`:"Покупки";
+  document.querySelectorAll("[data-tg]").forEach(el=>el.onclick=async()=>{const i=shop.find(x=>x.id==el.dataset.tg);await api("shop/"+i.id,"PUT",{done:i.done?0:1});loadShop();});
+  document.querySelectorAll("[data-sdel]").forEach(el=>el.onclick=async()=>{await api("shop/"+el.dataset.sdel,"DELETE");loadShop();});
+  document.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>{const i=shop.find(x=>x.id==el.dataset.open);if(i.link)window.open(i.link,"_blank","noopener");});
+}
+const toHuf=(p,cur)=>{cur=(cur||"HUF").toUpperCase();return cur==="HUF"?p:cur==="EUR"?p*(S.eur_rate||400):0;};
+$("bFetch").onclick=async()=>{
+  const url=$("bLink").value.trim();if(!/^https?:\/\//.test(url))return toast("Вставь ссылку, начинающуюся с https://");
+  const b=$("bFetch");b.disabled=true;b.textContent="⏳ Ищу…";
+  try{const m=await api("link-meta?url="+encodeURIComponent(url));
+    if(m.title&&!$("bName").value)$("bName").value=m.title.slice(0,90);
+    if(m.kg)$("bKg").value=m.kg; if(m.material&&!$("bMat").value)$("bMat").value=m.material; if(m.brand&&!$("bBrand").value)$("bBrand").value=m.brand;
+    let note="Цену на странице не нашёл — впиши вручную";
+    if(m.price){const huf=toHuf(m.price,m.currency);if(huf){$("bPrice").value=Math.round(huf);note=(m.currency||"HUF").toUpperCase()==="HUF"?`Цена: ${money(huf)}`:`Цена: ${m.price} ${m.currency} ≈ ${money(huf)}`}else note=`Цена ${m.price} ${m.currency} — впиши в ${S.currency}`;}
+    bImg=m.image||"";const im=$("bPreview");if(bImg){im.src=bImg;im.style.display="block";}else im.style.display="none";
+    $("bNote").textContent=note;
+  }catch(e){toast("Не удалось открыть страницу магазина: "+e.message);}
+  b.disabled=false;b.textContent="⤓ Подтянуть";
+};
+$("bAdd").onclick=async()=>{
+  const name=$("bName").value.trim();if(!name)return toast("Впиши название");
+  await api("shop","POST",{name,link:$("bLink").value.trim(),img:bImg,material:$("bMat").value.trim()||"PLA",brand:$("bBrand").value.trim(),color_hex:$("bColor").value,
+    price:parseFloat($("bPrice").value)||0,kg:parseFloat($("bKg").value)||1,qty:parseInt($("bQty").value)||1});
+  ["bLink","bName","bMat","bPrice","bBrand"].forEach(id=>$(id).value="");$("bKg").value=1;$("bQty").value=1;bImg="";$("bPreview").style.display="none";$("bNote").textContent="";
+  toast("Добавлено в список");loadShop();
+};
+$("bShelve").onclick=async()=>{const r=await api("shop/shelve","POST");toast(`На склад: ${r.spools.length} кат.`);await loadAll();showTab("stock");};
+$("bClear").onclick=async()=>{for(const i of shop.filter(x=>x.done))await api("shop/"+i.id,"DELETE");loadShop();};
+
+/* ===================== идеи с MakerWorld (из TOFA Life Hub) ===================== */
+async function loadIdeas(){try{ideas=await api("ideas");}catch(e){return;}renderIdeas();}
+function renderIdeas(){
+  $("iCount").textContent=ideas.length?ideas.length+" шт.":"";
+  $("iList").innerHTML=ideas.map(i=>{const e=estimate({seconds:(i.minutes||0)*60,filaments:[{type:i.material||"PLA",grams:i.grams||0}]});
+    return `<div class="idea">${i.img?`<img loading="lazy" src="${esc(i.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:""}
+      <div class="body"><b>${esc(i.name)}</b><span class="muted small">${[i.author,i.profile].filter(Boolean).map(esc).join(" · ")}</span>
+        ${i.tag?`<span><span class="tag ams">${esc(i.tag)}</span></span>`:""}
+        <div class="gt"><div><label>Вес, г</label><input type="number" min="0" value="${i.grams||""}" data-ig="${i.id}"></div><div><label>Время, мин</label><input type="number" min="0" value="${i.minutes||""}" data-im="${i.id}"></div></div>
+        ${i.grams?`<div class="row small" style="justify-content:space-between"><span class="muted">себест. ${money(e.cost)}</span><b style="color:var(--accent2)">цена ≈ ${money(e.price)}</b></div>`:'<span class="muted small">Впиши вес и время — посчитаю цену</span>'}
+        <div class="row" style="margin-top:auto">${i.link?`<a class="btn ghost sm" style="text-decoration:none" href="${esc(i.link)}" target="_blank" rel="noopener">Открыть</a>`:""}
+          <button class="btn ghost sm" data-icalc="${i.id}">→ в калькулятор</button><button class="btn danger sm" data-idel="${i.id}">✕</button></div></div></div>`;}).join("");
+  const upd=async(id,k,v)=>{await api("ideas/"+id,"PUT",{[k]:parseFloat(v)||0});loadIdeas();};
+  document.querySelectorAll("[data-ig]").forEach(el=>el.onchange=()=>upd(el.dataset.ig,"grams",el.value));
+  document.querySelectorAll("[data-im]").forEach(el=>el.onchange=()=>upd(el.dataset.im,"minutes",el.value));
+  document.querySelectorAll("[data-idel]").forEach(el=>el.onclick=async()=>{if(!confirm("Убрать идею из списка?"))return;await api("ideas/"+el.dataset.idel,"DELETE");loadIdeas();});
+  document.querySelectorAll("[data-icalc]").forEach(el=>el.onclick=()=>{const i=ideas.find(x=>x.id==el.dataset.icalc);
+    const sp=spools.filter(s=>!s.archived&&btype(s.material)===btype(i.material||"PLA")).sort((a,b)=>b.remaining-a.remaining)[0];
+    rows=[{spool:sp?String(sp.id):"",g:i.grams||0}];$("cName").value=i.name;$("cQty").value=1;
+    $("cH").value=Math.floor((i.minutes||0)/60);$("cM").value=Math.round((i.minutes||0)%60);renderMats();showTab("calc");window.scrollTo(0,0);});
+}
+$("iAdd").onclick=async()=>{
+  const url=$("iLink").value.trim();if(!/^https?:\/\//.test(url))return toast("Вставь ссылку на модель");
+  const b=$("iAdd");b.disabled=true;b.textContent="⏳ Ищу…";let m={};
+  try{m=await api("link-meta?url="+encodeURIComponent(url));}catch(e){toast(e.message+" — добавлю только ссылку");}
+  const name=m.title||prompt("Название модели","")||"";if(!name){b.disabled=false;b.textContent="+ Добавить";return;}
+  await api("ideas","POST",{name,link:url,img:m.image||"",author:m.author||"",profile:m.profile||"",grams:m.grams||0,minutes:m.minutes||0});
+  $("iLink").value="";b.disabled=false;b.textContent="+ Добавить";
+  toast(m.grams?"Добавлено с весом и временем":"Добавлено — впиши вес и время из Bambu Studio");loadIdeas();
+};
+
+/* ===================== маршрут по QR: #spool/ID ===================== */
+function route(){
+  const m=location.hash.match(/^#spool\/(\d+)/); if(m){showTab("stock");openSpool(m[1]);return;}
+  const mm=location.hash.match(/^#model\/(\d+)/);
+  if(mm){showTab("models");hlModel=Number(mm[1]);loadModels().then(()=>{const el=$("model-"+mm[1]);if(el)el.scrollIntoView({behavior:"smooth",block:"center"});});}
+}
+window.addEventListener("hashchange",route);
+
+loadAll();
+</script>
+</body>
+</html>
