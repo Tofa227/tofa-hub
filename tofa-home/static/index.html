@@ -142,13 +142,14 @@ body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{disp
 /* ---------- зимние украшения ---------- */
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
 .ico{overflow:visible;position:relative}
-body.caps .tile::before{content:"";position:absolute;left:10px;right:10px;top:-9px;height:16px;pointer-events:none;z-index:2;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C6 6 14 4 22 9 C30 2 44 1 52 8 C60 3 70 5 76 10 C86 1 102 2 110 9 C118 4 128 3 136 8 C146 0 162 2 170 9 C178 5 192 5 200 18 Z' fill='%23f4f8ff'/%3E%3Cpath d='M0 18 C40 13 160 13 200 18 Z' fill='%23cfe0f5'/%3E%3C/svg%3E");filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
-body.caps .tile:nth-child(3n+2)::before{left:24px;right:30%;top:-8px;height:14px}
-body.caps .tile:nth-child(3n)::before{left:35%;right:12px}
-body.caps .search::before,body.caps .chip:first-child::before{content:"";position:absolute;left:14px;width:90px;top:-7px;height:12px;pointer-events:none;background:inherit}
-.search,.chip{position:relative}
-body.caps .search::before{background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M1 13 C3 5 9 2 15 6 C20 0 31 0 36 5 C42 1 52 2 54 7 C57 7 59 10 59 13 Z' fill='%23f4f8ff'/%3E%3C/svg%3E");width:140px}
-body.caps .chip:first-child::before{display:none}
+.tile,.search,.chip,.tb{position:relative}
+.cap{display:none;position:absolute;left:6px;right:6px;bottom:calc(100% - 3px);height:calc(var(--lv,0) * var(--mx,17px));z-index:3;cursor:pointer;
+  background:no-repeat center bottom/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M0 20 C4 8 12 5 20 10 C28 2 42 1 50 8 C58 3 68 5 74 10 C84 1 100 2 108 9 C116 4 126 3 134 8 C144 0 160 2 168 9 C176 5 190 5 200 20 Z' fill='%23f4f8ff'/%3E%3Cpath d='M0 20 C40 15 160 15 200 20 Z' fill='%23cfe0f5'/%3E%3C/svg%3E");filter:drop-shadow(0 2px 2px rgba(0,0,0,.25));transition:height .6s ease,opacity .35s}
+body.caps .cap{display:block}
+.chip .cap,.tb .cap{--mx:10px;left:4px;right:4px}
+.search .cap{--mx:14px;left:12px;right:60px}
+.cap.puff{opacity:0;transform:translateY(-6px) scaleY(.6);transition:opacity .35s,transform .35s}
+body.edit .cap{display:none}
 .tree{width:92px;height:112px;flex:none;align-self:flex-end;margin-bottom:-6px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
 .tree .lt{animation:tw 1.6s ease-in-out infinite alternate}
 .tree .lt:nth-of-type(2n){animation-delay:.5s}.tree .lt:nth-of-type(3n){animation-delay:1s}
@@ -183,7 +184,7 @@ body.garl .head{padding-top:40px}
       <path class="star" d="M46 2 L49.5 9.5 L57.5 10.3 L51.5 15.5 L53.3 23.4 L46 19.3 L38.7 23.4 L40.5 15.5 L34.5 10.3 L42.5 9.5 Z" fill="#ffd36a"/>
     </svg>
     <div class="clock" id="clockBox"><b id="clock">--:--</b><span id="date"></span></div>
-    <div class="tools"><button class="tb" id="editBtn" title="Редактировать">✏️ <span>Изменить</span></button></div>
+    <div class="tools"><button class="tb" id="sweepBtn" title="Смести снег со всех плиток" hidden>🧹</button><button class="tb" id="editBtn" title="Редактировать">✏️ <span>Изменить</span></button></div>
   </header>
   <div class="stats" id="stats"></div>
   <form class="search" id="searchBox"><span>🔍</span><input id="q" placeholder="Поиск в интернете или по плиткам" autocomplete="off"><button type="submit">➤</button></form>
@@ -233,7 +234,7 @@ function decor(){const s=cfg.style,w=isWinter(s);
   document.body.classList.toggle("caps",w&&s.snowCaps!==false);
   $("tree").toggleAttribute("hidden",!(w&&s.tree!==false));
   const g=$("garland");g.hidden=!(w&&s.garland!==false);document.body.classList.toggle("garl",!g.hidden);if(!g.hidden&&!g.innerHTML)drawGarland();
-  setSnow(w&&s.snow!==false,s.snowAmount??2)}
+  $("sweepBtn").hidden=true;setSnow(w&&s.snow!==false,s.snowAmount??2);setupCaps()}
 function drawGarland(){const W=1600,n=34,cols=["#ff4d5e","#ffcf5c","#2fd16b","#3d9bff","#b06bff"];let wire="M0 6",bulbs="";
   for(let i=0;i<=n;i++){const x=i*W/n,y=6+Math.sin(i/2.2)*3+((i%2)?9:4);wire+=` Q${x-W/n/2} ${y+8} ${x} ${y}`;
     if(i>0&&i<n)bulbs+=`<g class="b"><rect x="${x-2}" y="${y}" width="4" height="4" fill="#3a4a5e"/><ellipse cx="${x}" cy="${y+10}" rx="4.2" ry="6.5" fill="${cols[i%5]}"/><ellipse cx="${x}" cy="${y+10}" rx="9" ry="11" fill="${cols[i%5]}" opacity=".18"/></g>`}
@@ -245,10 +246,32 @@ function setSnow(on,amount){const c=$("snow"),reduce=matchMedia("(prefers-reduce
   flakes=Array.from({length:count},()=>({x:Math.random(),y:Math.random(),r:.8+Math.random()*2.4,v:.25+Math.random()*.7,d:Math.random()*6.28,o:.45+Math.random()*.5}));
   const ctx=c.getContext("2d");snowOn=true;let last=performance.now();
   const frame=t=>{if(!snowOn)return;const dt=Math.min(50,t-last)/16;last=t;const W=c.width,H=c.height,k=devicePixelRatio;ctx.clearRect(0,0,W,H);
-    for(const f of flakes){if(!reduce){f.y+=f.v*dt*.0016*(1+f.r/3);f.d+=.012*dt;f.x+=Math.sin(f.d)*.0004*dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}}
+    for(const f of flakes){const py0=f.y*H/k;if(!reduce){f.y+=f.v*dt*.0016*(1+f.r/3);f.d+=.012*dt;f.x+=Math.sin(f.d)*.0004*dt;if(f.y>1.02||(capRects.length&&f.r>1.3&&landOn(f.x*W/k,f.y*H/k,py0))){f.y=-.02;f.x=Math.random()}}
       ctx.globalAlpha=f.o;ctx.fillStyle="#f4f8ff";ctx.beginPath();ctx.arc(f.x*W,f.y*H,f.r*k,0,6.283);ctx.fill()}
     if(!reduce)snowRaf=requestAnimationFrame(frame)};
   snowRaf=requestAnimationFrame(frame)}
+/* снег копится на плитках: снежинки, упавшие на верх плитки, добавляют снега; нажми на сугроб — он осыплется.
+   Всё считается в браузере, сервер не участвует. Уровень снега запоминается на этом устройстве. */
+let lv={},capEls=[],capRects=[],capTimer=0;
+try{lv=JSON.parse(localStorage.getItem("tofa-snow")||"{}")}catch(e){}
+const saveLv=()=>{try{localStorage.setItem("tofa-snow",JSON.stringify(lv))}catch(e){}};
+function setupCaps(){const on=document.body.classList.contains("caps");capEls=[];
+  if(!on)return;
+  const targets=[...document.querySelectorAll(".tile"),$("searchBox"),...document.querySelectorAll(".chip"),...document.querySelectorAll(".tools .tb")].filter(Boolean);
+  targets.forEach((el,i)=>{const key=el.dataset.id?"t:"+el.dataset.id:el.id?"#"+el.id:el.classList.contains("chip")?"chip"+[...el.parentNode.children].indexOf(el):"x"+i;
+    let c=el.querySelector(":scope>.cap");if(!c){c=document.createElement("span");c.className="cap";c.title="Нажми — снег осыплется";el.appendChild(c)}
+    c.dataset.key=key;if(lv[key]==null)lv[key]=.55;c.style.setProperty("--lv",lv[key]);capEls.push(c)});
+  measureCaps();$("sweepBtn").hidden=false}
+function measureCaps(){capRects=capEls.map(c=>{const r=c.parentNode.getBoundingClientRect();return {c,l:r.left+6,r:r.right-6,t:r.top}})}
+// снежинка «прилипает» не всегда (12%), иначе верхние блоки забирали бы весь снег; полный сугроб — примерно за 5–10 минут
+function landOn(px,py,prevY){for(const o of capRects){if(px>o.l&&px<o.r&&prevY<o.t&&py>=o.t&&Math.random()<.12*Math.min(1,320/(o.r-o.l))){const k=o.c.dataset.key;
+  if((lv[k]||0)<1){lv[k]=Math.min(1,(lv[k]||0)+.008);o.c.style.setProperty("--lv",lv[k])}return true}}return false}
+function sweep(c){c.classList.add("puff");setTimeout(()=>{lv[c.dataset.key]=0;c.style.setProperty("--lv",0);c.classList.remove("puff");saveLv()},350)}
+addEventListener("scroll",()=>capRects.length&&measureCaps(),{passive:true});
+setInterval(()=>{if(capEls.length){measureCaps();saveLv()}},4000);
+document.addEventListener("click",e=>{const c=e.target.closest(".cap");if(c){e.preventDefault();e.stopPropagation();sweep(c)}},true);
+$("sweepBtn").onclick=e=>{e.stopPropagation();capEls.forEach(sweep)};
+
 document.addEventListener("visibilitychange",()=>{if(cfg&&!document.hidden)decor();else{snowOn=false;cancelAnimationFrame(snowRaf)}});
 
 /* ---------- плитки ---------- */
@@ -268,7 +291,7 @@ function render(){
     ||`<p class="hint">Пусто. Нажми «Изменить», чтобы добавить группу и плитки.</p>`;
   $("addGroup").hidden=!edit;$("ebar").hidden=!edit;$("editBtn").classList.toggle("on",edit);$("editBtn").querySelector("span").textContent=edit?"Готово":"Изменить";
   applyStyle();setupSort();greet();}
-function refreshTiles(){if(edit)return;document.querySelectorAll(".tile").forEach(el=>{const t=findTile(el.dataset.id);if(t)el.outerHTML=tileHtml(t)})}
+function refreshTiles(){if(edit)return;document.querySelectorAll(".tile").forEach(el=>{const t=findTile(el.dataset.id);if(t)el.outerHTML=tileHtml(t)});setupCaps()}
 const findTile=id=>{for(const g of cfg.groups)for(const t of g.tiles||[])if(t.id===id)return t;return null};
 
 /* ---------- перетаскивание ---------- */
@@ -294,7 +317,7 @@ function renderStats(){const s=sys,bar=(v,lim=[70,90])=>`<i><s class="${v>=lim[1
   if(s.temp!=null)c.push(`<div class="chip">🌡️ <b>${s.temp}°</b></div>`);
   if(s.uptime_h!=null)c.push(`<div class="chip">⏱ <b>${s.uptime_h>=48?Math.round(s.uptime_h/24)+" дн.":s.uptime_h+" ч"}</b></div>`);
   const up=Object.values(status),bad=up.filter(x=>!x.up).length;if(up.length)c.push(`<div class="chip">${bad?"🔴":"🟢"} <b>${up.length-bad}/${up.length}</b> сервисов</div>`);
-  $("stats").innerHTML=c.join("")}
+  $("stats").innerHTML=c.join("");setupCaps()}
 
 /* ---------- данные ---------- */
 async function poll(kind){try{
@@ -322,7 +345,7 @@ function styleEditor(){const s=cfg.style;
     <div class="two"><label class="fl">Колонок (0 = авто)<input id="sCols" type="number" min="0" max="8" value="${s.cols||0}"></label><label class="fl">Скругление: <span id="sRadV">${s.radius}</span> px<input id="sRad" type="range" min="4" max="30" value="${s.radius}" style="padding:0"></label></div>
     <div class="sec">Украшения</div>
     <div class="opts" id="sSeason">${[["auto","Авто по сезону"],["winter","Зима ❄️"],["off","Выключить"]].map(([k,l])=>`<button class="opt ${s.season===k?"on":""}" data-se="${k}">${l}</button>`).join("")}</div>
-    ${[["snow","Падающий снег"],["snowCaps","Снег на плитках"],["tree","Ёлочка"],["garland","Гирлянда"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]!==false?"checked":""}> ${l}</label>`).join("")}
+    ${[["snow","Падающий снег"],["snowCaps","Снег копится на плитках (нажми на сугроб — осыплется)"],["tree","Ёлочка"],["garland","Гирлянда"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]!==false?"checked":""}> ${l}</label>`).join("")}
     <label class="fl">Сколько снега<input id="sSnowA" type="range" min="1" max="3" value="${s.snowAmount??2}" style="padding:0"></label>
     <p class="hint">«Авто» включает зимнее оформление с декабря по февраль.</p>
     <div class="sec">Показывать</div>
