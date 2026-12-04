@@ -240,6 +240,13 @@ class ImplicitFTPS(ftplib.FTP_TLS):
                 conn.sendall(buf)
                 if callback:
                     callback(buf)
+            # При ОТПРАВКЕ принтеру нужен корректный конец TLS (close_notify), иначе он отвечает
+            # «426 Failure reading network stream». Ждём недолго: если принтер не ответит — не страшно.
+            try:
+                conn.settimeout(10)
+                conn.unwrap()
+            except (OSError, ssl.SSLError):
+                pass
         return self.voidresp()
 
 

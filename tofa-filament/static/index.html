@@ -87,18 +87,28 @@ canvas.label{background:#fff;border-radius:6px;max-width:100%;image-rendering:pi
 .idea .gt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.idea .gt input{padding:7px 8px;font-size:13px}
 .lfetch{display:flex;gap:8px}.lfetch input{flex:1}
 #bPreview{max-width:120px;border-radius:10px;display:none;margin-top:8px}
+/* вкладки внутри раздела (Катушки/Покупки, Калькулятор/История) и кнопка настроек */
+.subtabs{display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);max-width:460px}
+.subtabs button{flex:1;padding:9px 10px;border:0;border-radius:11px;background:none;color:var(--muted);font:inherit;font-weight:500;cursor:pointer}
+.subtabs button.on{background:linear-gradient(180deg,#15365f,#0f2747);color:var(--accent2);box-shadow:inset 0 -2px 0 var(--accent)}
+.gear{width:40px;height:40px;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-size:18px;cursor:pointer}
+.gear.on{border-color:var(--accent);box-shadow:0 0 12px rgba(61,155,255,.35)}
+nav button{position:relative}
+.nb{font-style:normal;font-size:10.5px;font-weight:700;background:var(--accent);color:#fff;border-radius:9px;padding:0 5px;margin-left:6px;min-width:16px;display:inline-block;text-align:center}
 /* ---------- три раскладки: телефон (<700) · планшет (700–1099) · ПК (≥1100) ---------- */
 @media (max-width:699px){
   nav{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;flex-wrap:nowrap;overflow-x:auto;gap:2px;scrollbar-width:none;
     background:rgba(8,14,25,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);
     padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
   nav::-webkit-scrollbar{display:none}
-  nav button{flex:1 0 auto;min-width:66px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:6px 6px;white-space:nowrap}
+  nav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:6px 6px;white-space:nowrap}
   nav button::before{content:attr(data-ico);font-size:20px;line-height:1.1;filter:grayscale(1) opacity(.6)}
   nav button.on{background:none;box-shadow:none}
   nav button.on::before{filter:drop-shadow(0 0 8px rgba(61,155,255,.5))}
   main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-  .bar{justify-content:center}
+  .bar{justify-content:center;position:relative}
+  .gear{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:36px;height:36px;font-size:16px}
+  .nb{position:absolute;top:2px;left:56%;margin:0}
   header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,10,19,.97)}
 }
 @media (min-width:700px) and (max-width:1099px){
@@ -119,17 +129,16 @@ canvas.label{background:#fff;border-radius:6px;max-width:100%;image-rendering:pi
 <header><div class="bar">
   <div class="logo">TOFA<span>3D</span> <span class="muted small" style="color:var(--muted)">филамент</span></div>
   <nav>
-    <button data-ico="📦" data-tab="stock" class="on">Склад</button>
-    <button data-ico="🛒" data-tab="buy">Покупки</button>
+    <button data-ico="📦" data-tab="stock" class="on">Склад<i class="nb" id="buyBadge" hidden></i></button>
     <button data-ico="🧩" data-tab="models">Модели</button>
-    <button data-ico="🧮" data-tab="calc">Калькулятор</button>
+    <button data-ico="🧮" data-tab="calc">Расчёт</button>
     <button data-ico="🖨️" data-tab="printer">Принтер</button>
-    <button data-ico="📜" data-tab="hist">История</button>
-    <button data-ico="⚙️" data-tab="settings">Настройки</button>
   </nav>
+  <button class="gear" id="setBtn" title="Настройки" aria-label="Настройки">⚙️</button>
 </div></header>
 
 <main>
+  <div class="subtabs" id="subtabs" hidden></div>
   <div id="conn" class="note err" style="display:none;margin-bottom:14px"></div>
 
   <!-- СКЛАД -->
@@ -356,10 +365,20 @@ const perG = s => (s.price ?? S.default_price) / (s.net_weight || S.default_weig
 const spoolLabel = s => `${s.brand?s.brand+" ":""}${s.material} ${s.name}`.trim();
 
 /* ===================== навигация ===================== */
-function showTab(id){
-  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));
+const GROUPS=[{tabs:[["stock","Катушки"],["buy","Покупки"]]},{tabs:[["models","Модели"]]},
+  {tabs:[["calc","Калькулятор"],["hist","История"]]},{tabs:[["printer","Принтер"]]}];
+let buyCount=0,curTab="stock";
+function drawSub(){const g=GROUPS.find(g=>g.tabs.some(t=>t[0]===curTab)),st=$("subtabs");
+  st.hidden=!g||g.tabs.length<2;if(st.hidden)return;
+  st.innerHTML=g.tabs.map(([t,l])=>`<button data-sub="${t}" class="${t===curTab?"on":""}">${t==="buy"&&buyCount?`${l} · ${buyCount}`:l}</button>`).join("");
+  st.querySelectorAll("button").forEach(b=>b.onclick=()=>showTab(b.dataset.sub))}
+function showTab(id){curTab=id;const g=GROUPS.find(g=>g.tabs.some(t=>t[0]===id));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",!!g&&b.dataset.tab===g.tabs[0][0]));
+  $("setBtn").classList.toggle("on",id==="settings");
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.id===id));
+  drawSub();
 }
+$("setBtn").onclick=()=>{showTab("settings");window.scrollTo(0,0)};
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{
   if(e.target===m||e.target.hasAttribute("data-close")) closeModal(m.id);
@@ -709,7 +728,7 @@ function renderShop(){
   $("buyList").innerHTML=todo.map(shopRow).join("")||'<span class="muted small">Пусто. Вставь ссылку на филамент выше — цена и фото подтянутся.</span>';
   $("buyTot").innerHTML=todo.length?`<div class="tot"><span>К покупке · ${todo.length} поз. · ${todo.reduce((a,i)=>a+Math.max(1,i.qty||1),0)} кат.</span><b>${money(tot(todo))}</b></div>`:"";
   $("gotCard").style.display=got.length?"":"none";$("gotList").innerHTML=got.map(shopRow).join("");
-  const b=document.querySelector('nav button[data-tab="buy"]');b.textContent=todo.length?`Покупки · ${todo.length}`:"Покупки";
+  buyCount=todo.length;const nb=$("buyBadge");nb.textContent=buyCount||"";nb.hidden=!buyCount;drawSub();
   document.querySelectorAll("[data-tg]").forEach(el=>el.onclick=async()=>{const i=shop.find(x=>x.id==el.dataset.tg);await api("shop/"+i.id,"PUT",{done:i.done?0:1});loadShop();});
   document.querySelectorAll("[data-sdel]").forEach(el=>el.onclick=async()=>{await api("shop/"+el.dataset.sdel,"DELETE");loadShop();});
   document.querySelectorAll("[data-open]").forEach(el=>el.onclick=()=>{const i=shop.find(x=>x.id==el.dataset.open);if(i.link)window.open(i.link,"_blank","noopener");});
