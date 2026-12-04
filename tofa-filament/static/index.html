@@ -202,7 +202,12 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
 .noplace button i{width:28px;height:28px;border-radius:50%;flex:none}
 .pk{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;text-align:left;cursor:pointer;margin-bottom:6px}
 .pk i{width:30px;height:30px;border-radius:50%;flex:none}.pk span{flex:1;min-width:0}.pk small{color:var(--muted);display:block}
-.rk-ed{display:grid;grid-template-columns:1fr 70px 70px 40px;gap:8px;margin-bottom:8px;align-items:end}
+.rked{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--panel2)}
+.shed{display:grid;grid-template-columns:minmax(0,1fr) 110px 110px auto;gap:8px;align-items:center;padding:5px 0;border-top:1px dashed var(--line)}
+.shed select{padding:8px}.shbtn{display:flex;gap:6px}.shbtn .x{width:38px;height:38px}.shbtn .x:disabled{opacity:.3}
+@media (max-width:520px){.shed{grid-template-columns:1fr 1fr auto}.shed>span:first-child{grid-column:1/-1}}
+.shelf.h-s .cell{min-height:56px}.shelf.h-l .cell{min-height:104px}
+.shelf.h-s .sn::after{content:"низкая";font-size:9px;opacity:.7}.shelf.h-l .sn::after{content:"высокая";font-size:9px;opacity:.7}
 /* ---------- ревизия ---------- */
 .rvhead{padding:16px;border-radius:20px;background:linear-gradient(180deg,#0f2747,#0b1a30);border:1px solid #1d3b66;margin-bottom:14px}
 .rvbar{height:8px;border-radius:4px;background:#16243b;overflow:hidden;margin:10px 0 6px}.rvbar i{display:block;height:100%;background:var(--accent)}
@@ -626,28 +631,52 @@ function renderRev(){
 
 /* ===================== настройки стеллажей и наклейки полок ===================== */
 let rackDraft=[];
+const rkCopy=()=>racks().map(r=>({id:r.id,name:r.name,shelves:shelvesOf(r).map(x=>({cols:x.cols,h:x.h||"m"}))}));
 function renderRackEd(){
-  $("rackEd").innerHTML=`<div class="rk-ed muted small"><span>Название</span><span>Полок</span><span>Мест</span><span></span></div>`+
-    rackDraft.map((r,i)=>`<div class="rk-ed"><input data-rk="${i}" data-f="name" value="${esc(r.name)}"><input data-rk="${i}" data-f="rows" type="number" min="1" max="20" value="${r.rows}"><input data-rk="${i}" data-f="cols" type="number" min="1" max="6" value="${r.cols}"><button class="x" data-rdel="${i}" aria-label="Удалить стеллаж">✕</button></div>`).join("");
-  $("rackEd").querySelectorAll("[data-rk]").forEach(el=>el.oninput=()=>{const r=rackDraft[el.dataset.rk];r[el.dataset.f]=el.dataset.f==="name"?el.value:Math.max(1,parseInt(el.value)||1);});
+  const used=(rid,row)=>spools.filter(s=>!s.archived&&(s.place||"").startsWith(`${rid}:${row}:`)).length;
+  $("rackEd").innerHTML=rackDraft.map((r,i)=>`<div class="rked">
+    <div class="row" style="flex-wrap:nowrap;margin-bottom:8px"><input data-rn="${i}" value="${esc(r.name)}" aria-label="Название стеллажа" style="font-weight:700"><button class="x" style="width:42px;height:42px;flex:none" data-rdel="${i}" aria-label="Удалить стеллаж">✕</button></div>
+    ${r.shelves.map((sh,j)=>`<div class="shed"><span class="muted small">Полка ${j+1}${used(r.id,j+1)?` · ${used(r.id,j+1)} кат.`:""}</span>
+      <select data-sc="${i}:${j}" aria-label="Мест на полке ${j+1}">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===sh.cols?"selected":""}>${n} ${n===1?"место":n<5?"места":"мест"}</option>`).join("")}</select>
+      <select data-sh="${i}:${j}" aria-label="Высота полки ${j+1}">${Object.entries(H_LBL).map(([k,v])=>`<option value="${k}" ${k===(sh.h||"m")?"selected":""}>${v}</option>`).join("")}</select>
+      <span class="shbtn"><button class="x" data-up="${i}:${j}" aria-label="Выше" ${j?"":"disabled"}>↑</button><button class="x" data-sdl="${i}:${j}" aria-label="Удалить полку">✕</button></span></div>`).join("")}
+    <button class="btn ghost sm" data-sadd="${i}" style="margin-top:6px">+ Полка</button></div>`).join("");
+  const ij=el=>el.split(":").map(Number);
+  $("rackEd").querySelectorAll("[data-rn]").forEach(el=>el.oninput=()=>rackDraft[el.dataset.rn].name=el.value);
+  $("rackEd").querySelectorAll("[data-sc]").forEach(el=>el.onchange=()=>{const [i,j]=ij(el.dataset.sc);rackDraft[i].shelves[j].cols=+el.value;});
+  $("rackEd").querySelectorAll("[data-sh]").forEach(el=>el.onchange=()=>{const [i,j]=ij(el.dataset.sh);rackDraft[i].shelves[j].h=el.value;});
+  $("rackEd").querySelectorAll("[data-sadd]").forEach(b=>b.onclick=()=>{const sh=rackDraft[b.dataset.sadd].shelves;sh.push({cols:(sh[sh.length-1]||{}).cols||2,h:"m"});renderRackEd();});
+  $("rackEd").querySelectorAll("[data-sdl]").forEach(b=>b.onclick=()=>{const [i,j]=ij(b.dataset.sdl);rackDraft[i].shelves.splice(j,1);renderRackEd();});
+  $("rackEd").querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const [i,j]=ij(b.dataset.up);const sh=rackDraft[i].shelves;[sh[j-1],sh[j]]=[sh[j],sh[j-1]];renderRackEd();});
   $("rackEd").querySelectorAll("[data-rdel]").forEach(b=>b.onclick=()=>{const r=rackDraft[b.dataset.rdel];
     const n=spools.filter(s=>(s.place||"").startsWith(r.id+":")).length;
     if(n&&!confirm(`На «${r.name}» стоят ${n} катушек — они станут «без места». Удалить?`))return;rackDraft.splice(b.dataset.rdel,1);renderRackEd();});
   $("rlRack").innerHTML=racks().map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("");
 }
-$("rackAdd").onclick=()=>{let n=1;while(rackDraft.some(r=>r.id==="S"+n)||racks().some(r=>r.id==="S"+n))n++;rackDraft.push({id:"S"+n,name:"Стеллаж "+n,rows:4,cols:2});renderRackEd();};
+$("rackAdd").onclick=()=>{let n=1;while(rackDraft.some(r=>r.id==="S"+n)||racks().some(r=>r.id==="S"+n))n++;
+  rackDraft.push({id:"S"+n,name:"Стеллаж "+n,shelves:Array.from({length:4},()=>({cols:2,h:"m"}))});renderRackEd();};
 $("rackSave").onclick=async()=>{
-  const clean=rackDraft.map(r=>({id:r.id,name:(r.name||"").trim()||r.id,rows:Math.min(20,r.rows),cols:Math.min(6,r.cols)}));
-  const lost=spools.filter(s=>{if(!s.place)return false;const m=/^([^:]+):(\d+):(\d+)$/.exec(s.place);const r=m&&clean.find(x=>x.id===m[1]);return !r||+m[2]>r.rows||+m[3]>r.cols;});
-  if(lost.length&&!confirm(`${lost.length} катушек окажутся вне стеллажей (места больше нет). Продолжить?`))return;
+  // переставленные полки: катушки едут вместе со своей полкой
+  const orig=rkCopy(),moves=[];
+  const clean=rackDraft.filter(r=>r.shelves.length).map(r=>{const sh=r.shelves.slice(0,20).map(x=>({cols:Math.min(6,Math.max(1,x.cols|0)),h:x.h||"m",_from:x._from}));
+    return {id:r.id,name:(r.name||"").trim()||r.id,rows:sh.length,cols:Math.max(...sh.map(x=>x.cols)),shelves:sh};});
+  rackDraft.forEach(r=>r.shelves.forEach((x,j)=>{if(x._from&&x._from!==j+1)moves.push({rid:r.id,from:x._from,to:j+1});}));
+  const target=s=>{const m=/^([^:]+):(\d+):(\d+)$/.exec(s.place||"");if(!m)return s.place;const mv=moves.find(v=>v.rid===m[1]&&v.from===+m[2]);
+    const row=mv?mv.to:(rackDraft.find(r=>r.id===m[1])||{shelves:[]}).shelves.some(x=>x._from===+m[2])?+m[2]:-1;
+    const r=clean.find(x=>x.id===m[1]);if(!r||row<1||!r.shelves[row-1]||+m[3]>r.shelves[row-1].cols)return "";return `${m[1]}:${row}:${m[3]}`;};
+  const changes=spools.filter(s=>s.place).map(s=>({s,to:target(s)})).filter(c=>c.to!==c.s.place);
+  const lost=changes.filter(c=>!c.to).length;
+  if(lost&&!confirm(`${lost} катушек окажутся вне стеллажей (мест больше нет). Продолжить?`))return;
+  clean.forEach(r=>r.shelves.forEach(x=>delete x._from));
   S=await api("settings","PUT",{racks:clean});
-  for(const s of lost)await api("spools/"+s.id,"PUT",{place:""});
+  for(const c of changes)await api("spools/"+c.s.id,"PUT",{place:""});
+  for(const c of changes)if(c.to)await api("spools/"+c.s.id,"PUT",{place:c.to});
   toast("Стеллажи сохранены");await loadAll();};
 $("rlMake").onclick=()=>{const r=racks().find(x=>x.id===$("rlRack").value);if(!r)return;
   const [wmm,hmm]=(S.label_size||"50x30").split("x").map(Number),k=8,W=wmm*k,H=hmm*k;
   const base=(S.public_url||location.origin+location.pathname).replace(/\/$/,"");
   $("rlOut").innerHTML="";
-  for(let row=1;row<=r.rows;row++){
+  for(let row=1;row<=shelvesOf(r).length;row++){
     const c=document.createElement("canvas");c.className="label";c.width=W;c.height=H;c.style.width=Math.min(220,W/2)+"px";
     const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";
     const qr=qrcode(0,"M");qr.addData(`${base}/#place/${r.id}/${row}`);qr.make();
@@ -668,29 +697,34 @@ async function loadAll(){
     $("conn").style.display="none";
   }catch(e){ $("conn").style.display="block"; $("conn").textContent="Нет связи с сервером: "+e.message; return; }
   document.querySelectorAll(".cur").forEach(e=>e.textContent=S.currency);
-  fillSettings(); renderStock(); renderMats(); renderHist(); camToggle(); rackDraft=JSON.parse(JSON.stringify(racks())); renderRackEd(); loadRev(); if(!routed){routed=true;route();} loadPrinter(); loadShop(); loadIdeas();
+  fillSettings(); renderStock(); renderMats(); renderHist(); camToggle(); rackDraft=rkCopy().map(r=>({...r,shelves:r.shelves.map((x,j)=>({...x,_from:j+1}))})); renderRackEd(); loadRev(); if(!routed){routed=true;route();} loadPrinter(); loadShop(); loadIdeas();
 }
 
 /* ===================== стеллажи / места ===================== */
 const racks=()=>Array.isArray(S.racks)?S.racks:[];
-function parsePlace(p){const m=/^([^:]+):(\d+):(\d+)$/.exec(p||"");if(!m)return null;const r=racks().find(x=>x.id===m[1]);return r?{rack:r,row:+m[2],col:+m[3]}:null;}
+const H_LBL={s:"низкая",m:"обычная",l:"высокая"};
+// полки стеллажа: [{cols, h}] — у каждой полки своё число мест и высота
+function shelvesOf(r){return Array.isArray(r.shelves)&&r.shelves.length?r.shelves:Array.from({length:r.rows||1},()=>({cols:r.cols||2,h:"m"}));}
+const shelfCols=(r,row)=>(shelvesOf(r)[row-1]||{}).cols||0;
+function parsePlace(p){const m=/^([^:]+):(\d+):(\d+)$/.exec(p||"");if(!m)return null;const r=racks().find(x=>x.id===m[1]);if(!r)return null;const n=shelfCols(r,+m[2]);return n&&+m[3]<=n?{rack:r,row:+m[2],col:+m[3],cols:n}:null;}
 const colName=(c,n)=>n===2?(c===1?"слева":"справа"):n===3?["слева","посередине","справа"][c-1]:"место "+c;
 function placeLabel(p,short){const q=parsePlace(p);if(!q)return "";
-  return short?`${q.rack.name.split(" ")[0]} · ${q.row}${q.rack.cols>1?" · "+colName(q.col,q.rack.cols):""}`
-              :`${q.rack.name} · полка ${q.row}${q.rack.cols>1?" · "+colName(q.col,q.rack.cols):""}`;}
+  return short?`${q.rack.name.split(" ")[0]} · ${q.row}${q.cols>1?" · "+colName(q.col,q.cols):""}`
+              :`${q.rack.name} · полка ${q.row}${q.cols>1?" · "+colName(q.col,q.cols):""}`;}
 function placeOptions(cur){return '<option value="">— не на стеллаже —</option>'+racks().map(r=>`<optgroup label="${esc(r.name)}">`+
-  Array.from({length:r.rows},(_,i)=>Array.from({length:r.cols},(_,j)=>{const v=`${r.id}:${i+1}:${j+1}`,o=spools.find(s=>s.place===v&&!s.archived);
-    return `<option value="${v}" ${v===cur?"selected":""}>Полка ${i+1}${r.cols>1?" · "+colName(j+1,r.cols):""}${o&&v!==cur?" — занято: "+esc(o.name||o.material):""}</option>`;}).join("")).join("")+"</optgroup>").join("");}
+  shelvesOf(r).map((sh,i)=>Array.from({length:sh.cols},(_,j)=>{const v=`${r.id}:${i+1}:${j+1}`,o=spools.find(s=>s.place===v&&!s.archived);
+    return `<option value="${v}" ${v===cur?"selected":""}>Полка ${i+1}${sh.cols>1?" · "+colName(j+1,sh.cols):""}${o&&v!==cur?" — занято: "+esc(o.name||o.material):""}</option>`;}).join("")).join("")+"</optgroup>").join("");}
 let hlShelf="";
 function renderRacks(list){
   const byPlace={};spools.filter(s=>!s.archived&&s.place).forEach(s=>byPlace[s.place]=s);
   const shown=new Set(list.map(s=>s.id));
   let h=racks().map(r=>{
     const all=spools.filter(s=>!s.archived&&(s.place||"").startsWith(r.id+":"));
-    return `<div class="rack"><h4>${esc(r.name)}<span>${all.length} из ${r.rows*r.cols} мест · ${fmt(all.reduce((a,s)=>a+s.remaining,0)/1000,1)} кг</span></h4>${
-      Array.from({length:r.rows},(_,i)=>{const row=i+1,key=`${r.id}:${row}`;
-        return `<div class="shelf ${hlShelf===key?"hl":""}" id="shelf-${r.id}-${row}"><div class="sn">полка<b>${row}</b></div><div class="cells" style="grid-template-columns:repeat(${r.cols},minmax(0,1fr))">${
-          Array.from({length:r.cols},(_,j)=>{const pl=`${r.id}:${row}:${j+1}`,s=byPlace[pl];
+    const shs=shelvesOf(r);
+    return `<div class="rack"><h4>${esc(r.name)}<span>${all.length} из ${shs.reduce((a,x)=>a+x.cols,0)} мест · ${fmt(all.reduce((a,s)=>a+s.remaining,0)/1000,1)} кг</span></h4>${
+      shs.map((sh,i)=>{const row=i+1,key=`${r.id}:${row}`;
+        return `<div class="shelf h-${sh.h||"m"} ${hlShelf===key?"hl":""}" id="shelf-${r.id}-${row}"><div class="sn">полка<b>${row}</b></div><div class="cells" style="grid-template-columns:repeat(${sh.cols},minmax(0,1fr))">${
+          Array.from({length:sh.cols},(_,j)=>{const pl=`${r.id}:${row}:${j+1}`,s=byPlace[pl];
             if(!s)return `<button class="cell empty" data-place="${pl}">+ поставить</button>`;
             const p=sPct(s),dim=!shown.has(s.id);
             return `<button class="cell ${s.ams_slot?"away":""}" data-id="${s.id}" style="${dim?"opacity:.3":""}"><span class="dsc" style="background:conic-gradient(${sCol(p)} ${p}%,#16243b 0)"><i style="background:${esc(s.color_hex)}"></i></span>
@@ -704,7 +738,7 @@ function renderRacks(list){
 function openPick(place){
   const q=parsePlace(place);if(!q)return;
   $("pkTitle").textContent=`${q.rack.name}, полка ${q.row}`;
-  $("pkSub").textContent=(q.rack.cols>1?"Место "+colName(q.col,q.rack.cols)+". ":"")+"Выбери катушку, которая стоит здесь.";
+  $("pkSub").textContent=(q.cols>1?"Место "+colName(q.col,q.cols)+". ":"")+"Выбери катушку, которая стоит здесь.";
   const act=spools.filter(s=>!s.archived).sort((a,b)=>(a.place?1:0)-(b.place?1:0)||String(a.name).localeCompare(String(b.name)));
   $("pkList").innerHTML=act.length?act.map(s=>`<button class="pk" data-id="${s.id}"><i style="background:${esc(s.color_hex)}"></i><span>${esc(s.name||s.material)} <small>${fmt(s.remaining)} г${s.place?" · сейчас: "+esc(placeLabel(s.place,true)):" · без места"}</small></span></button>`).join("")
     :'<div class="muted">Катушек пока нет.</div>';
