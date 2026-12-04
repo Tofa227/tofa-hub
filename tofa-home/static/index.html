@@ -130,6 +130,15 @@ body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{disp
 .probe{display:flex;flex-wrap:wrap;gap:6px}
 .probe button{font-size:12.5px;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.06)}
 .probe button span{color:var(--muted)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.gal .im{position:relative;aspect-ratio:16/10;border-radius:10px;overflow:hidden;border:2px solid transparent;background:#0d1727}
+.gal .im.on{border-color:var(--accent)}
+.gal .im img{width:100%;height:100%;object-fit:cover;display:block}
+.gal .im b{position:absolute;left:0;right:0;bottom:0;font-size:10.5px;font-weight:500;padding:2px 5px;background:rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gal .del{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:7px;background:rgba(0,0,0,.65);font-size:12px;display:grid;place-items:center}
+.dirs{display:flex;flex-direction:column}
+.dirs button{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:14.5px}
+.crumb{font-size:13px;color:var(--muted);word-break:break-all}
 .hint{font-size:12.5px;color:var(--muted2);margin:0;line-height:1.5}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:60;background:#1a2a44;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px}
 @media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tile.w2{grid-column:span 2}.clock{text-align:left}.head{padding-top:18px}}
@@ -175,7 +184,7 @@ const PRESETS={koshelek:["Кошелёк",":8095/api/summary",[["expenses","Ра
 /* ---------- оформление ---------- */
 function applyStyle(){const s=cfg.style,b=document.body;
   b.className=`bg-${s.bg} t-${s.tiles}${s.compact?" compact":""}${s.showDesc?"":" nodesc"}${s.showStatus?"":" nostatus"}${edit?" edit":""}`;
-  b.style.backgroundImage=s.bg==="image"&&s.bgImage?`linear-gradient(rgba(5,10,19,.55),rgba(5,10,19,.75)),url("${s.bgImage.replace(/"/g,"")}")`:"";
+  const dm=(s.bgDim??60)/100;b.style.backgroundImage=s.bg==="image"&&s.bgImage?`linear-gradient(rgba(5,10,19,${dm}),rgba(5,10,19,${Math.min(.95,dm+.15)})),url("${s.bgImage.replace(/"/g,"")}")`:"";
   const r=document.documentElement.style;r.setProperty("--accent",s.accent);r.setProperty("--radius",(s.radius??18)+"px");
   document.querySelectorAll(".grid").forEach(g=>g.style.gridTemplateColumns=s.cols?`repeat(${s.cols},minmax(0,1fr))`:"");
   $("clockBox").hidden=!s.showClock;$("stats").hidden=!s.showStats;$("searchBox").hidden=!s.showSearch;
@@ -184,7 +193,7 @@ function applyStyle(){const s=cfg.style,b=document.body;
 /* ---------- плитки ---------- */
 const pick=(o,path)=>String(path).split(".").reduce((a,k)=>a==null?a:a[k],o);
 const fmtv=v=>typeof v==="number"?v.toLocaleString("ru-RU",{maximumFractionDigits:2}):v==null||v===""?"—":String(v);
-const icon=i=>/^(https?:)?\/\/|^\/|\.(png|svg|jpe?g|webp|ico)$/i.test(i||"")?`<img src="${esc(i)}" alt="" onerror="this.replaceWith('🔗')">`:esc(i||"🔗");
+const icon=i=>/^(https?:)?\/\/|^\/|^icons\/|\.(png|svg|jpe?g|webp|ico|gif)$/i.test(i||"")?`<img src="${esc(i)}" alt="" onerror="this.replaceWith('🔗')">`:esc(i||"🔗");
 function tileHtml(t){const st=status[t.id],wd=wdata[t.id],fs=(t.widget&&t.widget.fields)||[];
   return `<a class="tile${t.size==2?" w2":""}" data-id="${esc(t.id)}" href="${esc(t.url||"#")}" ${t.newTab?'target="_blank" rel="noopener"':""}>
     <div class="t-top"><div class="ico">${icon(t.icon)}</div><div class="t-name"><b>${esc(t.name)}</b>${t.desc?`<small>${esc(t.desc)}</small>`:""}</div></div>
@@ -242,20 +251,36 @@ function styleEditor(){const s=cfg.style;
     <div class="two"><label class="fl">Заголовок<input id="sTitle" value="${esc(cfg.title)}"></label><label class="fl">Имя для приветствия<input id="sName" value="${esc(cfg.name||"")}" placeholder="Андрий"></label></div>
     <div class="sec">Акцент</div><div class="opts" id="sAcc">${ACCENTS.map(c=>`<button class="sw ${s.accent===c?"on":""}" data-c="${c}" style="background:${c}"></button>`).join("")}<input type="color" id="sAccC" value="${esc(s.accent)}"></div>
     <div class="sec">Фон</div><div class="opts" id="sBg">${BGS.map(([k,l,css])=>`<button class="bgp ${s.bg===k?"on":""}" data-bg="${k}" style="background:${css}" title="${l}"></button>`).join("")}</div>
-    <label class="fl" id="sImgL" ${s.bg==="image"?"":"hidden"}>Ссылка на картинку фона<input id="sImg" value="${esc(s.bgImage)}" placeholder="https://…"></label>
+    <div class="sec">Своё фото на фон</div>
+    <div class="two"><button class="btn ghost" id="sUp">📤 С устройства</button><button class="btn ghost" id="sSrv">🗂 С сервера</button></div>
+    <input type="file" id="sFile" accept="image/*" hidden>
+    <div class="gal" id="sGal"></div>
+    <label class="fl">Или ссылка на картинку<input id="sImg" value="${esc(s.bgImage)}" placeholder="https://…"></label>
+    <label class="fl">Затемнение фото: <span id="sDimV">${s.bgDim??60}</span>%<input id="sDim" type="range" min="0" max="90" value="${s.bgDim??60}" style="padding:0"></label>
     <div class="sec">Плитки</div><div class="opts" id="sTiles">${[["glass","Стекло"],["solid","Плотные"],["outline","Контур"]].map(([k,l])=>`<button class="opt ${s.tiles===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>
     <div class="two"><label class="fl">Колонок (0 = авто)<input id="sCols" type="number" min="0" max="8" value="${s.cols||0}"></label><label class="fl">Скругление: <span id="sRadV">${s.radius}</span> px<input id="sRad" type="range" min="4" max="30" value="${s.radius}" style="padding:0"></label></div>
     <div class="sec">Показывать</div>
     ${[["showClock","Часы и дату"],["showStats","Состояние сервера"],["showSearch","Поиск"],["showDesc","Описания плиток"],["showStatus","Статус сервисов"],["compact","Компактные плитки"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]?"checked":""}> ${l}</label>`).join("")}
     <label class="fl">Поиск через<select id="sSearch">${[["google","Google"],["ddg","DuckDuckGo"],["yandex","Яндекс"]].map(([k,l])=>`<option value="${k}" ${s.search===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <button class="btn ghost w" id="sIcons">🪄 Подтянуть иконки для всех плиток</button>
     <button class="btn ghost w" id="sReset">Вернуть стиль по умолчанию</button>
     <p class="hint">Изменения видны сразу. Чтобы сохранить — «Сохранить» внизу.</p></div>`,()=>{
     const P=$("panel"),up=()=>{applyStyle();greet()};
     $("sTitle").oninput=e=>{cfg.title=e.target.value;up()};$("sName").oninput=e=>{cfg.name=e.target.value;up()};
     $("sAcc").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;s.accent=b.dataset.c;$("sAccC").value=s.accent;P.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x===b));up()};
     $("sAccC").oninput=e=>{s.accent=e.target.value;P.querySelectorAll(".sw").forEach(x=>x.classList.remove("on"));up()};
-    $("sBg").onclick=e=>{const b=e.target.closest("[data-bg]");if(!b)return;s.bg=b.dataset.bg;P.querySelectorAll(".bgp").forEach(x=>x.classList.toggle("on",x===b));$("sImgL").hidden=s.bg!=="image";up()};
-    $("sImg").oninput=e=>{s.bgImage=e.target.value.trim();up()};
+    $("sBg").onclick=e=>{const b=e.target.closest("[data-bg]");if(!b)return;s.bg=b.dataset.bg;P.querySelectorAll(".bgp").forEach(x=>x.classList.toggle("on",x===b));up()};
+    $("sImg").oninput=e=>{setBg(e.target.value.trim())};
+    $("sDim").oninput=e=>{s.bgDim=+e.target.value;$("sDimV").textContent=s.bgDim;up()};
+    $("sUp").onclick=()=>$("sFile").click();
+    $("sFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(f)await uploadBg(f)};
+    $("sSrv").onclick=()=>serverBrowser("");
+    $("sGal").onclick=async e=>{const d=e.target.closest("[data-delbg]");if(d){await api("backgrounds/"+encodeURIComponent(d.dataset.delbg),{method:"DELETE"});return drawGallery()}
+      const im=e.target.closest("[data-url]");if(im)setBg(im.dataset.url)};
+    $("sIcons").onclick=async()=>{const b=$("sIcons"),ts=cfg.groups.flatMap(g=>g.tiles||[]).filter(t=>/^https?:/.test(t.url||""));let ok=0;
+      for(const [i,t] of ts.entries()){b.textContent=`⏳ ${i+1} из ${ts.length}: ${t.name}`;try{const r=await api("icon?url="+encodeURIComponent(t.url));if(r.icon){t.icon=r.icon+"?v="+Date.now();ok++}}catch(err){}}
+      b.textContent=`🪄 Найдено иконок: ${ok} из ${ts.length}`;render()};
+    drawGallery();
     $("sTiles").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;s.tiles=b.dataset.t;P.querySelectorAll(".opt").forEach(x=>x.classList.toggle("on",x===b));up()};
     $("sCols").oninput=e=>{s.cols=Math.max(0,Math.min(8,+e.target.value||0));up()};
     $("sRad").oninput=e=>{s.radius=+e.target.value;$("sRadV").textContent=s.radius;up()};
@@ -264,6 +289,29 @@ function styleEditor(){const s=cfg.style;
     $("sReset").onclick=async()=>{cfg.style=(await api("default")).style;styleEditor();applyStyle()};
   })}
 
+/* ---------- фон: загрузка и выбор ---------- */
+function setBg(url){cfg.style.bg="image";cfg.style.bgImage=url;applyStyle();const P=$("panel");
+  P.querySelectorAll(".bgp").forEach(x=>x.classList.toggle("on",x.dataset.bg==="image"));const i=$("sImg");if(i&&i.value!==url)i.value=url;
+  P.querySelectorAll("#sGal .im").forEach(x=>x.classList.toggle("on",x.dataset.url===url))}
+async function drawGallery(){const g=$("sGal");if(!g)return;try{const list=await api("backgrounds");
+  g.innerHTML=list.map(b=>`<div class="im ${cfg.style.bgImage===b.url?"on":""}" data-url="${esc(b.url)}"><img src="${esc(b.url)}" loading="lazy" alt=""><button class="del" data-delbg="${esc(b.name)}" title="Удалить">✕</button></div>`).join("")}catch(e){}}
+async function uploadBg(f){toast("Загружаю…");let blob=f,type=f.type;
+  try{if(type!=="image/gif"){const bmp=await createImageBitmap(f),k=Math.min(1,2560/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+    c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.86));type="image/jpeg"}}catch(e){}
+  try{const r=await api("upload?name="+encodeURIComponent(f.name),{method:"POST",headers:{"Content-Type":type},body:blob});setBg(r.url);await drawGallery();toast("Фон загружен — не забудь «Сохранить»")}
+  catch(e){toast("Не загрузилось: "+e.message)}}
+async function serverBrowser(dir){let r;try{r=await api("browse?dir="+encodeURIComponent(dir))}catch(e){return toast(e.message)}
+  const up=r.dir?r.dir.split("/").slice(0,-1).join("/"):null;
+  openPanel(`<div class="ph"><button class="x" id="bBack">←</button><h3>Фото с сервера</h3><button class="x" data-close>✕</button></div><div class="pb">
+    <div class="crumb">/DATA/${esc(r.dir)}</div>
+    <div class="dirs">${up!==null?`<button data-dir="${esc(up)}">⬆️ Назад</button>`:""}${r.dirs.map(d=>`<button data-dir="${esc(d.path)}">📁 ${esc(d.name)}</button>`).join("")}</div>
+    ${r.images.length?`<div class="gal">${r.images.map(i=>`<div class="im" data-pick="${esc(i.path)}"><img src="hostfile?p=${encodeURIComponent(i.path)}" loading="lazy" alt=""><b>${esc(i.name)}</b></div>`).join("")}</div>`:`<p class="hint">${r.dirs.length?"Картинок здесь нет — открой папку.":"Пусто."}</p>`}
+    <p class="hint">Видна вся папка /DATA сервера (только чтение). Например, фото из Immich лежат в /DATA/AppData/immich.</p></div>`,()=>{
+    $("bBack").onclick=styleEditor;
+    $("panel").querySelector(".pb").onclick=e=>{const d=e.target.closest("[data-dir]");if(d)return serverBrowser(d.dataset.dir);
+      const p=e.target.closest("[data-pick]");if(p){setBg("hostfile?p="+encodeURIComponent(p.dataset.pick));toast("Фон выбран — не забудь «Сохранить»");styleEditor()}}})}
+
 let ed=null;
 function tileEditor(id,gid){
   const t=id?findTile(id):{id:uid(),name:"",url:"",icon:"🔗",desc:"",size:1,check:true,newTab:false,widget:null};
@@ -271,7 +319,8 @@ function tileEditor(id,gid){
   openPanel(`<div class="ph"><h3>${id?"Плитка":"Новая плитка"}</h3><button class="x" data-close>✕</button></div><div class="pb">
     <label class="fl">Название<input id="eName" value="${esc(ed.t.name)}" placeholder="Immich"></label>
     <label class="fl">Адрес<input id="eUrl" value="${esc(ed.t.url)}" placeholder="http://192.168.1.101:2283"></label>
-    <div class="two"><label class="fl">Иконка — эмодзи или ссылка<input id="eIcon" value="${esc(ed.t.icon)}"></label><label class="fl">Размер<select id="eSize"><option value="1">Обычная</option><option value="2" ${ed.t.size==2?"selected":""}>Широкая</option></select></label></div>
+    <div class="fl">Иконка — эмодзи, ссылка или с сайта<div style="display:flex;gap:8px;align-items:center"><div class="ico" id="eIcoPrev">${icon(ed.t.icon)}</div><input id="eIcon" value="${esc(ed.t.icon)}"><button class="btn ghost" id="eGrab" title="Взять иконку с сайта сервиса">🪄</button></div></div>
+    <div class="two"><label class="fl">Размер<select id="eSize"><option value="1">Обычная</option><option value="2" ${ed.t.size==2?"selected":""}>Широкая</option></select></label><span></span></div>
     <label class="fl">Описание<input id="eDesc" value="${esc(ed.t.desc)}"></label>
     <label class="chk"><input type="checkbox" id="eCheck" ${ed.t.check!==false?"checked":""}> Проверять, работает ли сервис</label>
     <label class="chk"><input type="checkbox" id="eTab" ${ed.t.newTab?"checked":""}> Открывать в новой вкладке</label>
@@ -285,6 +334,10 @@ function tileEditor(id,gid){
     <button class="btn w" id="eOk">${id?"Готово":"Добавить плитку"}</button>
     ${id?`<button class="btn danger w" id="eDel">Удалить плитку</button>`:""}</div>`,()=>{
     drawFields();
+    $("eIcon").oninput=e=>{$("eIcoPrev").innerHTML=icon(e.target.value.trim())};
+    $("eGrab").onclick=async()=>{const u=$("eUrl").value.trim();if(!/^https?:/.test(u))return toast("Сначала впиши адрес сервиса");
+      const b=$("eGrab");b.textContent="⏳";try{const r=await api("icon?url="+encodeURIComponent(u));if(r.error)throw new Error(r.error);
+        $("eIcon").value=r.icon+"?v="+Date.now();$("eIcoPrev").innerHTML=icon($("eIcon").value);toast("Иконка найдена")}catch(err){toast(err.message)}b.textContent="🪄"};
     $("ePre").onclick=e=>{const b=e.target.closest("[data-pre]");if(!b)return;const [n,path,fs]=PRESETS[b.dataset.pre],host=location.hostname;
       $("eWUrl").value=`http://${host}${path}`;ed.t.widget.fields=fs.map(([field,label,suffix])=>({field,label,suffix}));
       if(!$("eName").value)$("eName").value=n;if(!$("eUrl").value)$("eUrl").value=`http://${host}${path.split("/api")[0]}`;drawFields()};
@@ -298,7 +351,8 @@ function tileEditor(id,gid){
     $("eOk").onclick=()=>{readFields();const t=ed.t;Object.assign(t,{name:$("eName").value.trim()||"Без названия",url:$("eUrl").value.trim(),icon:$("eIcon").value.trim()||"🔗",
       desc:$("eDesc").value.trim(),size:+$("eSize").value,check:$("eCheck").checked,newTab:$("eTab").checked});
       t.widget.url=$("eWUrl").value.trim();t.widget.fields=t.widget.fields.filter(f=>f.field);if(!t.widget.url||!t.widget.fields.length)t.widget=null;
-      if(ed.isNew)cfg.groups.find(g=>g.id===ed.gid).tiles.push(t);else{for(const g of cfg.groups){const i=(g.tiles||[]).findIndex(x=>x.id===t.id);if(i>=0)g.tiles[i]=t}}
+      if(ed.isNew){cfg.groups.find(g=>g.id===ed.gid).tiles.push(t);
+        if((t.icon==="🔗"||!t.icon)&&/^https?:/.test(t.url))api("icon?url="+encodeURIComponent(t.url)).then(r=>{if(r.icon){t.icon=r.icon+"?v="+Date.now();render()}}).catch(()=>{})}else{for(const g of cfg.groups){const i=(g.tiles||[]).findIndex(x=>x.id===t.id);if(i>=0)g.tiles[i]=t}}
       closePanel();render();poll("status");poll("w")};
     const d=$("eDel");d&&(d.onclick=()=>{if(!d.dataset.armed){d.dataset.armed=1;d.textContent="Точно удалить?";return}
       cfg.groups.forEach(g=>g.tiles=(g.tiles||[]).filter(x=>x.id!==ed.t.id));closePanel();render()});

@@ -19,7 +19,9 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+import hashlib
+import html as htmlmod
+from urllib.parse import parse_qs, urljoin, urlparse
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(APP_DIR, "static")
@@ -28,6 +30,10 @@ DISK_PATH = os.environ.get("DISK_PATH", "/host-data")  # том /DATA хоста
 PORT = int(os.environ.get("PORT", "8080"))
 CFG = os.path.join(DATA_DIR, "config.json")
 HOST = os.environ.get("SERVER_IP", "192.168.1.101")
+BG_DIR = os.path.join(DATA_DIR, "backgrounds")
+ICON_DIR = os.path.join(DATA_DIR, "icons")
+IMG_EXT = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
+           ".svg": "image/svg+xml", ".ico": "image/x-icon", ".avif": "image/avif"}
 LOCK = threading.Lock()
 POOL = ThreadPoolExecutor(max_workers=8)
 NOSSL = ssl.create_default_context()
@@ -49,7 +55,7 @@ DEFAULT = {
     "name": "",
     "style": {
         "accent": "#3d9bff", "bg": "lifehub", "bgImage": "", "tiles": "glass", "cols": 0, "radius": 18,
-        "showClock": True, "showStats": True, "showSearch": True, "showDesc": True, "showStatus": True,
+        "bgDim": 60, "showClock": True, "showStats": True, "showSearch": True, "showDesc": True, "showStatus": True,
         "search": "google", "compact": False,
     },
     "groups": [
@@ -152,6 +158,97 @@ def widgets():
     return {k: f.result() for k, f in futs.items()}
 
 
+# ---------- иконки прямо с сайта сервиса ----------
+def find_icons(page_url):
+    """Ищет иконку сервиса: apple-touch-icon, <link rel=icon>, manifest, потом /favicon.ico. Самая крупная — первой."""
+    cands = []
+    try:
+        req = urllib.request.Request(page_url, headers={"User-Agent": "Mozilla/5.0 TOFA-Home", "Accept": "text/html,*/*"})
+        with urllib.request.urlopen(req, timeout=6, context=NOSSL) as r:
+            final, html = r.geturl(), r.read(400_000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:  # страница входа и т.п. — всё равно читаем
+        final, html = page_url, e.read(400_000).decode("utf-8", "replace")
+    except Exception:
+        final, html = page_url, ""
+    for tag in re.findall(r"<link\b[^>]*>", html, re.I):
+        rel = (re.search(r'rel=["\']([^"\']+)', tag, re.I) or [None, ""])[1].lower()
+        href = (re.search(r'href=["\']([^"\']+)', tag, re.I) or [None, ""])[1]
+        if not href:
+            continue
+        if "icon" in rel:
+            sz = re.search(r'sizes=["\'](\d+)', tag, re.I)
+            score = int(sz.group(1)) if sz else (180 if "apple" in rel else 64 if href.endswith(".svg") else 32)
+            cands.append((score, urljoin(final, htmlmod.unescape(href))))
+        elif "manifest" in rel:
+            try:
+                murl = urljoin(final, htmlmod.unescape(href))
+                _, body = fetch(murl, timeout=5)
+                for ic in json.loads(body).get("icons") or []:
+                    sz = re.search(r"\d+", str(ic.get("sizes") or "")) 
+                    cands.append((int(sz.group(0)) if sz else 96, urljoin(murl, ic.get("src") or "")))
+            except Exception:
+                pass
+    cands.append((16, urljoin(final, "/favicon.ico")))
+    # лучше 128–512 px; огромные (>512) чуть ниже, чтобы не тянуть мегабайты
+    cands.sort(key=lambda c: -(c[0] if c[0] <= 512 else 512 - c[0] / 100))
+    seen, out = set(), []
+    for _, u in cands:
+        if u not in seen:
+            seen.add(u)
+            out.append(u)
+    return out
+
+
+def grab_icon(page_url):
+    os.makedirs(ICON_DIR, exist_ok=True)
+    for u in find_icons(page_url):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 TOFA-Home"})
+            with urllib.request.urlopen(req, timeout=6, context=NOSSL) as r:
+                data, ctype = r.read(2_000_000), (r.headers.get_content_type() or "")
+        except Exception:
+            continue
+        if len(data) < 60 or not (ctype.startswith("image/") or data[:4] in (b"\x89PNG", b"\x00\x00\x01\x00") or b"<svg" in data[:300]):
+            continue
+        ext = ".svg" if b"<svg" in data[:300] else ".png" if data[:4] == b"\x89PNG" else ".ico" if data[:4] == b"\x00\x00\x01\x00" else \
+            {"image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}.get(ctype, ".png")
+        name = hashlib.sha1(page_url.encode()).hexdigest()[:12] + ext
+        with open(os.path.join(ICON_DIR, name), "wb") as f:
+            f.write(data)
+        return {"icon": "icons/" + name, "from": u}
+    return {"error": "иконку на сайте не нашёл"}
+
+
+# ---------- фоны: загрузка с устройства и выбор из файлов сервера ----------
+def safe_join(base, rel):
+    full = os.path.realpath(os.path.join(base, rel.lstrip("/")))
+    if full != os.path.realpath(base) and not full.startswith(os.path.realpath(base) + os.sep):
+        raise ValueError("путь вне разрешённой папки")
+    return full
+
+
+def browse(rel):
+    d, root = safe_join(DISK_PATH, rel or ""), os.path.realpath(DISK_PATH)
+    dirs, imgs = [], []
+    for e in sorted(os.scandir(d), key=lambda e: e.name.lower()):
+        if e.name.startswith("."):
+            continue
+        r = os.path.relpath(e.path, root)
+        if e.is_dir():
+            dirs.append({"name": e.name, "path": r})
+        elif os.path.splitext(e.name)[1].lower() in (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"):
+            imgs.append({"name": e.name, "path": r, "size": e.stat().st_size})
+    cur = os.path.relpath(d, root)
+    return {"dir": "" if cur == "." else cur,
+            "dirs": dirs[:300], "images": imgs[:300]}
+
+
+def uploads():
+    os.makedirs(BG_DIR, exist_ok=True)
+    fs = sorted(os.scandir(BG_DIR), key=lambda e: -e.stat().st_mtime)
+    return [{"name": e.name, "url": "bg/" + e.name} for e in fs if os.path.splitext(e.name)[1].lower() in IMG_EXT]
+
+
 # ---------- состояние сервера ----------
 _cpu_prev = None
 
@@ -246,6 +343,32 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, get_json(url))
             if p == "/api/health":
                 return self.send(200, {"ok": True})
+            if p == "/api/backgrounds":
+                return self.send(200, uploads())
+            if p == "/api/browse":
+                return self.send(200, browse(parse_qs(u.query).get("dir", [""])[0]))
+            if p == "/api/icon":
+                url = parse_qs(u.query).get("url", [""])[0]
+                if not url.startswith("http"):
+                    return self.send(400, {"error": "у плитки нет адреса http(s)://"})
+                return self.send(200, grab_icon(url))
+            m = re.fullmatch(r"/(bg|icons)/([\w.\-]+)", p)
+            if m or p == "/hostfile":
+                f = os.path.join(BG_DIR if m and m.group(1) == "bg" else ICON_DIR, m.group(2)) if m else \
+                    safe_join(DISK_PATH, parse_qs(u.query).get("p", [""])[0])
+                ext = os.path.splitext(f)[1].lower()
+                if ext not in IMG_EXT or not os.path.isfile(f):
+                    return self.send(404, {"error": "нет файла"})
+                with open(f, "rb") as fh:
+                    data = fh.read()
+                self.send_response(200)
+                self.send_header("Content-Type", IMG_EXT[ext])
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                return self.wfile.write(data)
+        except (ValueError, FileNotFoundError, NotADirectoryError, PermissionError) as e:
+            return self.send(400, {"error": str(e)})
         except Exception as e:
             return self.send(500, {"error": str(e)})
         # статика
@@ -256,6 +379,38 @@ class H(BaseHTTPRequestHandler):
                  ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json"}.get(os.path.splitext(f)[1], "application/octet-stream")
         with open(f, "rb") as fh:
             self.send(200, fh.read(), ctype)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path != "/api/upload":
+            return self.send(404, {"error": "not found"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if not 0 < n <= 25_000_000:
+                raise ValueError("файл больше 25 МБ")
+            data = self.rfile.read(n)
+            ext = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(
+                (self.headers.get("Content-Type") or "").split(";")[0].strip())
+            if not ext:
+                raise ValueError("нужна картинка JPG, PNG, WEBP или GIF")
+            base = re.sub(r"[^\w\-]+", "-", parse_qs(u.query).get("name", ["фон"])[0].rsplit(".", 1)[0])[:40].strip("-") or "bg"
+            os.makedirs(BG_DIR, exist_ok=True)
+            name = f"{base}-{int(time.time())}{ext}"
+            with open(os.path.join(BG_DIR, name), "wb") as f:
+                f.write(data)
+            return self.send(200, {"name": name, "url": "bg/" + name})
+        except Exception as e:
+            return self.send(400, {"error": str(e)})
+
+    def do_DELETE(self):
+        m = re.fullmatch(r"/api/backgrounds/([\w.\-]+)", urlparse(self.path).path)
+        if not m:
+            return self.send(404, {"error": "not found"})
+        try:
+            os.remove(os.path.join(BG_DIR, m.group(1)))
+        except FileNotFoundError:
+            pass
+        return self.send(200, {"deleted": m.group(1)})
 
     def do_PUT(self):
         if urlparse(self.path).path != "/api/config":
