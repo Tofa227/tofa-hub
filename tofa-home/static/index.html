@@ -145,7 +145,6 @@ body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{disp
 body.caps .tile::before{content:"";position:absolute;left:10px;right:10px;top:-9px;height:16px;pointer-events:none;z-index:2;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C6 6 14 4 22 9 C30 2 44 1 52 8 C60 3 70 5 76 10 C86 1 102 2 110 9 C118 4 128 3 136 8 C146 0 162 2 170 9 C178 5 192 5 200 18 Z' fill='%23f4f8ff'/%3E%3Cpath d='M0 18 C40 13 160 13 200 18 Z' fill='%23cfe0f5'/%3E%3C/svg%3E");filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
 body.caps .tile:nth-child(3n+2)::before{left:24px;right:30%;top:-8px;height:14px}
 body.caps .tile:nth-child(3n)::before{left:35%;right:12px}
-body.caps .ico::after{content:"";position:absolute;left:-3px;right:-3px;top:-7px;height:11px;pointer-events:none;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M1 13 C3 5 9 2 15 6 C20 0 31 0 36 5 C42 1 52 2 54 7 C57 7 59 10 59 13 Z' fill='%23f4f8ff'/%3E%3C/svg%3E");filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 body.caps .search::before,body.caps .chip:first-child::before{content:"";position:absolute;left:14px;width:90px;top:-7px;height:12px;pointer-events:none;background:inherit}
 .search,.chip{position:relative}
 body.caps .search::before{background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M1 13 C3 5 9 2 15 6 C20 0 31 0 36 5 C42 1 52 2 54 7 C57 7 59 10 59 13 Z' fill='%23f4f8ff'/%3E%3C/svg%3E");width:140px}
@@ -323,7 +322,7 @@ function styleEditor(){const s=cfg.style;
     <div class="two"><label class="fl">Колонок (0 = авто)<input id="sCols" type="number" min="0" max="8" value="${s.cols||0}"></label><label class="fl">Скругление: <span id="sRadV">${s.radius}</span> px<input id="sRad" type="range" min="4" max="30" value="${s.radius}" style="padding:0"></label></div>
     <div class="sec">Украшения</div>
     <div class="opts" id="sSeason">${[["auto","Авто по сезону"],["winter","Зима ❄️"],["off","Выключить"]].map(([k,l])=>`<button class="opt ${s.season===k?"on":""}" data-se="${k}">${l}</button>`).join("")}</div>
-    ${[["snow","Падающий снег"],["snowCaps","Снег на плитках и иконках"],["tree","Ёлочка"],["garland","Гирлянда"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]!==false?"checked":""}> ${l}</label>`).join("")}
+    ${[["snow","Падающий снег"],["snowCaps","Снег на плитках"],["tree","Ёлочка"],["garland","Гирлянда"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]!==false?"checked":""}> ${l}</label>`).join("")}
     <label class="fl">Сколько снега<input id="sSnowA" type="range" min="1" max="3" value="${s.snowAmount??2}" style="padding:0"></label>
     <p class="hint">«Авто» включает зимнее оформление с декабря по февраль.</p>
     <div class="sec">Показывать</div>
