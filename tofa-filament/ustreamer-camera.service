@@ -1,0 +1,11 @@
+[Unit]
+Description=USB-камера принтера (ustreamer, порт 8090)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ustreamer -d /dev/v4l/by-id/usb-UnionImage_Co._Ltd_CCX2F3298_1234567890-video-index0 -m MJPEG -r 1280x720 -f 15 -s 0.0.0.0 -p 8090 --persistent --drop-same-frames=30
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -46,6 +46,7 @@ DEFAULT_SETTINGS = {
     "printer_ip": "", "printer_code": "", "printer_serial": "",
     "auto_deduct": True, "tg_notify": True,
     "eur_rate": 400,
+    "camera_url": "http://192.168.1.101:8090",
 }
 PRINTER_KEYS = {"printer_ip", "printer_code", "printer_serial"}
 LINK = None
@@ -456,6 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             if mm and (method == "POST" and not mm.group(1) or (mm.group(2) or "").startswith(("/file", "/thumb"))
                        or mm.group(2) == "/send"):
                 return self.models_io(method, mm)
+            if path in ("/api/camera/stream", "/api/camera/snapshot") and method == "GET":
+                return self.camera(path.rsplit("/", 1)[1])
             pm = re.fullmatch(r"/api/spools/(\d+)/photo", path)
             if pm:
                 return self.spool_photo(method, int(pm.group(1)))
@@ -476,6 +479,38 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(f"неверные данные: {e}")
         except Exception as e:  # noqa
             return self.err(f"ошибка сервера: {e}", 500)
+
+    # ---------- камера: прокси к ustreamer (так она работает и через https/Tailscale, и снаружи) ----------
+    def camera(self, what):
+        with _lock, db() as con:
+            base = (get_settings(con).get("camera_url") or "").rstrip("/")
+        if not base:
+            raise KeyError("камера не настроена")
+        try:
+            r = urlopen(f"{base}/{what}", timeout=8)
+        except Exception as e:  # noqa
+            return self.err(f"камера недоступна: {e}", 502)
+        with r:
+            self.send_response(200)
+            self.send_header("Content-Type", r.headers.get("Content-Type", "image/jpeg"))
+            self.send_header("Cache-Control", "no-store")
+            if what == "snapshot":
+                data = r.read()
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+            try:  # поток идёт, пока зритель не закроет страницу
+                while True:
+                    chunk = r.read1(65536) if hasattr(r, "read1") else r.read(16384)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
 
     # ---------- фото катушки: своё (загружено) или скачанное по ссылке, хранится у нас ----------
     def spool_photo(self, method, sid):
@@ -592,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True, "version": "5.5 (фото катушек)"})
+            return self.send_json({"ok": True, "version": "5.6 (камера)"})
         if path == "/api/printer/ftp-test":
             st = get_settings(con)
             if not st.get("printer_ip") or not st.get("printer_code"):
