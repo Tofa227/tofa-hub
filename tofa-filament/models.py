@@ -1,3 +1,4 @@
+import ftplib
 """
 TOFA3D Filament — библиотека нарезанных моделей (.gcode.3mf из Bambu Studio)
 и отправка их на USB-накопитель принтера по FTPS.
@@ -84,10 +85,23 @@ def upload_to_printer(host, code, local_path, remote_name, port=None, log=None):
     say("вход выполнен")
     ftp.prot_p()
     ftp.set_pasv(True)
+    local_size = os.path.getsize(local_path)
     try:
-        with open(local_path, "rb") as f:
-            ftp.storbinary(f"STOR /{remote_name}", f, blocksize=32 * 1024)
-        say("файл передан")
+        try:
+            with open(local_path, "rb") as f:
+                ftp.storbinary(f"STOR /{remote_name}", f, blocksize=32 * 1024)
+            say("файл передан")
+        except ftplib.error_temp as e:
+            # Принтеры Bambu часто отвечают «426 Failure reading network stream», хотя файл
+            # уже целиком лёг на накопитель. Проверяем размер: совпал — значит всё хорошо.
+            if not str(e).startswith("426"):
+                raise
+            say(f"принтер ответил {e} — проверяю размер")
+            got = _remote_size(host, code, port, remote_name)
+            say(f"на принтере {got} байт из {local_size}")
+            if got != local_size:
+                raise
+            return got
         try:
             size = ftp.size(f"/{remote_name}")
             say(f"на принтере {size} байт")
@@ -97,6 +111,22 @@ def upload_to_printer(host, code, local_path, remote_name, port=None, log=None):
     finally:
         try:
             ftp.quit()
+        except Exception:
+            pass
+
+
+def _remote_size(host, code, port, remote_name):
+    """Размер файла на принтере через новое соединение (старое после 426 бывает «мёртвым»)."""
+    f = printer.ImplicitFTPS()
+    f.connect(host, port or printer.FTP_PORT, timeout=30)
+    try:
+        f.login("bblp", code)
+        f.prot_p()
+        f.voidcmd("TYPE I")
+        return f.size(f"/{remote_name}")
+    finally:
+        try:
+            f.quit()
         except Exception:
             pass
 

@@ -515,7 +515,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True, "version": "5.3 (FTPS TLS1.2)"})
+            return self.send_json({"ok": True, "version": "5.4 (FTPS 426-ok)"})
         if path == "/api/printer/ftp-test":
             st = get_settings(con)
             if not st.get("printer_ip") or not st.get("printer_code"):
