@@ -483,10 +483,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("принтер не настроен")
             name = models.printer_filename(m)
             try:
+                steps = []
                 size = models.upload_to_printer(s["printer_ip"], s["printer_code"],
-                                                os.path.join(MODELS_DIR, f"{mid}.gcode.3mf"), name)
+                                                os.path.join(MODELS_DIR, f"{mid}.gcode.3mf"), name, log=steps)
             except Exception as e:
-                return self.err(f"не удалось отправить на принтер: {e}", 502)
+                print("отправка на принтер:", " → ".join(steps), "→", repr(e), flush=True)
+                return self.err(f"не удалось отправить на принтер: {e} (шаги: {' → '.join(steps)})", 502)
             with _lock, db() as con:
                 con.execute("UPDATE models SET sent_at=?, sent_name=? WHERE id=?", (time.time(), name, mid))
             return self.send_json({"ok": True, "name": name, "size": size})
@@ -513,7 +515,12 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True})
+            return self.send_json({"ok": True, "version": "5.3 (FTPS TLS1.2)"})
+        if path == "/api/printer/ftp-test":
+            st = get_settings(con)
+            if not st.get("printer_ip") or not st.get("printer_code"):
+                raise ValueError("принтер не настроен")
+            return self.send_json(models.ftp_test(st["printer_ip"], st["printer_code"]))
 
         if path == "/api/spools" and method == "GET":
             rows = [row(r) for r in con.execute("SELECT * FROM spools ORDER BY archived, id")]

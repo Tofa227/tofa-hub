@@ -73,16 +73,24 @@ def analyze_3mf(path, thumb_dir, mid):
     return plates
 
 
-def upload_to_printer(host, code, local_path, remote_name, port=None):
+def upload_to_printer(host, code, local_path, remote_name, port=None, log=None):
+    """Отправка файла на принтер по FTPS. log — список, куда пишутся шаги (для диагностики)."""
+    say = (log.append if log is not None else (lambda *_: None))
     ftp = printer.ImplicitFTPS()
-    ftp.connect(host, port or printer.FTP_PORT, timeout=30)
+    say(f"подключаюсь к {host}:{port or printer.FTP_PORT}")
+    ftp.connect(host, port or printer.FTP_PORT, timeout=60)
+    say(f"TLS: {ftp.sock.version()}")
     ftp.login("bblp", code)
+    say("вход выполнен")
     ftp.prot_p()
+    ftp.set_pasv(True)
     try:
         with open(local_path, "rb") as f:
-            ftp.storbinary(f"STOR /{remote_name}", f, blocksize=64 * 1024)
+            ftp.storbinary(f"STOR /{remote_name}", f, blocksize=32 * 1024)
+        say("файл передан")
         try:
             size = ftp.size(f"/{remote_name}")
+            say(f"на принтере {size} байт")
         except Exception:
             size = None
         return size
@@ -91,3 +99,30 @@ def upload_to_printer(host, code, local_path, remote_name, port=None):
             ftp.quit()
         except Exception:
             pass
+
+
+def ftp_test(host, code, port=None):
+    """Проверка: отправить на принтер маленький файл и удалить его. Возвращает шаги."""
+    import tempfile
+    log = []
+    with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as t:
+        t.write(b"TOFA3D test " * 2000)
+        tmp = t.name
+    try:
+        upload_to_printer(host, code, tmp, "tofa_test.txt", port, log)
+        try:
+            f = printer.ImplicitFTPS()
+            f.connect(host, port or printer.FTP_PORT, timeout=30)
+            f.login("bblp", code)
+            f.prot_p()
+            f.delete("/tofa_test.txt")
+            f.quit()
+            log.append("тестовый файл удалён")
+        except Exception as e:
+            log.append(f"удалить не удалось: {e}")
+        return {"ok": True, "log": log}
+    except Exception as e:
+        log.append(f"ОШИБКА: {e}")
+        return {"ok": False, "log": log}
+    finally:
+        os.remove(tmp)

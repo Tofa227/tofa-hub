@@ -200,6 +200,9 @@ class ImplicitFTPS(ftplib.FTP_TLS):
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
+        # FTP-сервер принтера (vsftpd) требует повтор TLS-сессии на канале данных; с TLS 1.3 это
+        # работает ненадёжно и даёт «426 Failure reading network stream» — держимся TLS 1.2
+        ctx.maximum_version = ssl.TLSVersion.TLSv1_2
         super().__init__(*a, context=ctx, **kw)
 
     def connect(self, host="", port=990, timeout=-999, source_address=None):
