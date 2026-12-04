@@ -139,6 +139,30 @@ body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{disp
 .dirs{display:flex;flex-direction:column}
 .dirs button{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line);text-align:left;font-size:14.5px}
 .crumb{font-size:13px;color:var(--muted);word-break:break-all}
+/* ---------- зимние украшения ---------- */
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+.ico{overflow:visible;position:relative}
+body.caps .tile::before{content:"";position:absolute;left:10px;right:10px;top:-9px;height:16px;pointer-events:none;z-index:2;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M0 18 C6 6 14 4 22 9 C30 2 44 1 52 8 C60 3 70 5 76 10 C86 1 102 2 110 9 C118 4 128 3 136 8 C146 0 162 2 170 9 C178 5 192 5 200 18 Z' fill='%23f4f8ff'/%3E%3Cpath d='M0 18 C40 13 160 13 200 18 Z' fill='%23cfe0f5'/%3E%3C/svg%3E");filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+body.caps .tile:nth-child(3n+2)::before{left:24px;right:30%;top:-8px;height:14px}
+body.caps .tile:nth-child(3n)::before{left:35%;right:12px}
+body.caps .ico::after{content:"";position:absolute;left:-3px;right:-3px;top:-7px;height:11px;pointer-events:none;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M1 13 C3 5 9 2 15 6 C20 0 31 0 36 5 C42 1 52 2 54 7 C57 7 59 10 59 13 Z' fill='%23f4f8ff'/%3E%3C/svg%3E");filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+body.caps .search::before,body.caps .chip:first-child::before{content:"";position:absolute;left:14px;width:90px;top:-7px;height:12px;pointer-events:none;background:inherit}
+.search,.chip{position:relative}
+body.caps .search::before{background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14' preserveAspectRatio='none'%3E%3Cpath d='M1 13 C3 5 9 2 15 6 C20 0 31 0 36 5 C42 1 52 2 54 7 C57 7 59 10 59 13 Z' fill='%23f4f8ff'/%3E%3C/svg%3E");width:140px}
+body.caps .chip:first-child::before{display:none}
+.tree{width:92px;height:112px;flex:none;align-self:flex-end;margin-bottom:-6px;filter:drop-shadow(0 6px 14px rgba(0,0,0,.4))}
+.tree .lt{animation:tw 1.6s ease-in-out infinite alternate}
+.tree .lt:nth-of-type(2n){animation-delay:.5s}.tree .lt:nth-of-type(3n){animation-delay:1s}
+.tree .star{transform-origin:46px 12px;animation:st 2.4s ease-in-out infinite}
+@keyframes tw{from{opacity:.35}to{opacity:1}}
+@keyframes st{50%{transform:scale(1.15) rotate(8deg)}}
+.garland{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;height:34px;z-index:24;pointer-events:none;overflow:hidden}
+.garland svg{width:100%;height:100%}
+.garland .b{animation:tw 1.2s ease-in-out infinite alternate}
+.garland .b:nth-child(3n){animation-delay:.4s}.garland .b:nth-child(3n+1){animation-delay:.8s}
+body.garl .head{padding-top:40px}
+@media (max-width:640px){.tree{width:62px;height:76px;position:absolute;right:4px;top:30px}body.garl .tree{top:44px}.head{position:relative}}
+@media (prefers-reduced-motion:reduce){.tree .lt,.tree .star,.garland .b{animation:none}}
 .hint{font-size:12.5px;color:var(--muted2);margin:0;line-height:1.5}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:60;background:#1a2a44;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px}
 @media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tile.w2{grid-column:span 2}.clock{text-align:left}.head{padding-top:18px}}
@@ -148,6 +172,17 @@ body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{disp
 <div class="wrap">
   <header class="head">
     <div class="hello"><div class="brand">TOFA</div><h1 id="greet">TOFA Home</h1><p id="sub"></p></div>
+    <svg class="tree" id="tree" viewBox="0 0 92 112" hidden aria-hidden="true">
+      <rect x="40" y="94" width="12" height="14" rx="2" fill="#6b3f22"/>
+      <path d="M46 14 L74 52 H60 L82 78 H64 L88 100 H4 L28 78 H10 L32 52 H18 Z" fill="#1f7a4a"/>
+      <path d="M46 14 L74 52 H60 L82 78 H64 L88 100 H46 Z" fill="#17603a"/>
+      <path d="M22 50 Q46 60 70 48 M16 76 Q46 88 78 74" stroke="#ffd36a" stroke-width="2" fill="none" opacity=".8"/>
+      <path d="M33 52 C40 50 42 56 50 54 M18 98 C30 94 44 100 60 96 C70 94 78 98 86 99" stroke="#f4f8ff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/>
+      <circle class="lt" cx="34" cy="58" r="3.3" fill="#ff4d5e"/><circle class="lt" cx="56" cy="54" r="3.3" fill="#3d9bff"/>
+      <circle class="lt" cx="26" cy="84" r="3.3" fill="#ffcf5c"/><circle class="lt" cx="46" cy="88" r="3.3" fill="#ff4d5e"/><circle class="lt" cx="68" cy="82" r="3.3" fill="#2fd16b"/>
+      <circle class="lt" cx="44" cy="36" r="3" fill="#ffcf5c"/><circle class="lt" cx="62" cy="70" r="3" fill="#b06bff"/><circle class="lt" cx="30" cy="68" r="3" fill="#3d9bff"/>
+      <path class="star" d="M46 2 L49.5 9.5 L57.5 10.3 L51.5 15.5 L53.3 23.4 L46 19.3 L38.7 23.4 L40.5 15.5 L34.5 10.3 L42.5 9.5 Z" fill="#ffd36a"/>
+    </svg>
     <div class="clock" id="clockBox"><b id="clock">--:--</b><span id="date"></span></div>
     <div class="tools"><button class="tb" id="editBtn" title="Редактировать">✏️ <span>Изменить</span></button></div>
   </header>
@@ -156,6 +191,8 @@ body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{disp
   <main id="groups"></main>
   <button class="addgroup" id="addGroup" hidden>＋ Новая группа</button>
 </div>
+<canvas id="snow" hidden></canvas>
+<div class="garland" id="garland" hidden></div>
 <div class="ebar" id="ebar" hidden>
   <button class="btn ghost" id="styleBtn">🎨 Стиль</button>
   <button class="btn ghost" id="cancelBtn">Отмена</button>
@@ -188,7 +225,32 @@ function applyStyle(){const s=cfg.style,b=document.body;
   const r=document.documentElement.style;r.setProperty("--accent",s.accent);r.setProperty("--radius",(s.radius??18)+"px");
   document.querySelectorAll(".grid").forEach(g=>g.style.gridTemplateColumns=s.cols?`repeat(${s.cols},minmax(0,1fr))`:"");
   $("clockBox").hidden=!s.showClock;$("stats").hidden=!s.showStats;$("searchBox").hidden=!s.showSearch;
-  document.title=cfg.title||"TOFA Home";}
+  document.title=cfg.title||"TOFA Home";decor();}
+
+/* ---------- украшения по сезону ---------- */
+const isWinter=s=>s.season==="winter"||(s.season==="auto"&&[11,0,1].includes(new Date().getMonth()));
+let flakes=[],snowOn=false,snowRaf=0;
+function decor(){const s=cfg.style,w=isWinter(s);
+  document.body.classList.toggle("caps",w&&s.snowCaps!==false);
+  $("tree").toggleAttribute("hidden",!(w&&s.tree!==false));
+  const g=$("garland");g.hidden=!(w&&s.garland!==false);document.body.classList.toggle("garl",!g.hidden);if(!g.hidden&&!g.innerHTML)drawGarland();
+  setSnow(w&&s.snow!==false,s.snowAmount??2)}
+function drawGarland(){const W=1600,n=34,cols=["#ff4d5e","#ffcf5c","#2fd16b","#3d9bff","#b06bff"];let wire="M0 6",bulbs="";
+  for(let i=0;i<=n;i++){const x=i*W/n,y=6+Math.sin(i/2.2)*3+((i%2)?9:4);wire+=` Q${x-W/n/2} ${y+8} ${x} ${y}`;
+    if(i>0&&i<n)bulbs+=`<g class="b"><rect x="${x-2}" y="${y}" width="4" height="4" fill="#3a4a5e"/><ellipse cx="${x}" cy="${y+10}" rx="4.2" ry="6.5" fill="${cols[i%5]}"/><ellipse cx="${x}" cy="${y+10}" rx="9" ry="11" fill="${cols[i%5]}" opacity=".18"/></g>`}
+  $("garland").innerHTML=`<svg viewBox="0 0 ${W} 34" preserveAspectRatio="none"><path d="${wire}" stroke="#2b3a4d" stroke-width="1.6" fill="none"/>${bulbs}</svg>`}
+function setSnow(on,amount){const c=$("snow"),reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  c.hidden=!on;cancelAnimationFrame(snowRaf);if(!on){snowOn=false;return}
+  const fit=()=>{c.width=innerWidth*devicePixelRatio;c.height=innerHeight*devicePixelRatio};fit();onresize=fit;
+  const count=Math.round(Math.min(160,innerWidth/(innerWidth<640?9:7))*[0,.35,.7,1.15][amount||0]);
+  flakes=Array.from({length:count},()=>({x:Math.random(),y:Math.random(),r:.8+Math.random()*2.4,v:.25+Math.random()*.7,d:Math.random()*6.28,o:.45+Math.random()*.5}));
+  const ctx=c.getContext("2d");snowOn=true;let last=performance.now();
+  const frame=t=>{if(!snowOn)return;const dt=Math.min(50,t-last)/16;last=t;const W=c.width,H=c.height,k=devicePixelRatio;ctx.clearRect(0,0,W,H);
+    for(const f of flakes){if(!reduce){f.y+=f.v*dt*.0016*(1+f.r/3);f.d+=.012*dt;f.x+=Math.sin(f.d)*.0004*dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}}
+      ctx.globalAlpha=f.o;ctx.fillStyle="#f4f8ff";ctx.beginPath();ctx.arc(f.x*W,f.y*H,f.r*k,0,6.283);ctx.fill()}
+    if(!reduce)snowRaf=requestAnimationFrame(frame)};
+  snowRaf=requestAnimationFrame(frame)}
+document.addEventListener("visibilitychange",()=>{if(cfg&&!document.hidden)decor();else{snowOn=false;cancelAnimationFrame(snowRaf)}});
 
 /* ---------- плитки ---------- */
 const pick=(o,path)=>String(path).split(".").reduce((a,k)=>a==null?a:a[k],o);
@@ -259,6 +321,11 @@ function styleEditor(){const s=cfg.style;
     <label class="fl">Затемнение фото: <span id="sDimV">${s.bgDim??60}</span>%<input id="sDim" type="range" min="0" max="90" value="${s.bgDim??60}" style="padding:0"></label>
     <div class="sec">Плитки</div><div class="opts" id="sTiles">${[["glass","Стекло"],["solid","Плотные"],["outline","Контур"]].map(([k,l])=>`<button class="opt ${s.tiles===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>
     <div class="two"><label class="fl">Колонок (0 = авто)<input id="sCols" type="number" min="0" max="8" value="${s.cols||0}"></label><label class="fl">Скругление: <span id="sRadV">${s.radius}</span> px<input id="sRad" type="range" min="4" max="30" value="${s.radius}" style="padding:0"></label></div>
+    <div class="sec">Украшения</div>
+    <div class="opts" id="sSeason">${[["auto","Авто по сезону"],["winter","Зима ❄️"],["off","Выключить"]].map(([k,l])=>`<button class="opt ${s.season===k?"on":""}" data-se="${k}">${l}</button>`).join("")}</div>
+    ${[["snow","Падающий снег"],["snowCaps","Снег на плитках и иконках"],["tree","Ёлочка"],["garland","Гирлянда"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]!==false?"checked":""}> ${l}</label>`).join("")}
+    <label class="fl">Сколько снега<input id="sSnowA" type="range" min="1" max="3" value="${s.snowAmount??2}" style="padding:0"></label>
+    <p class="hint">«Авто» включает зимнее оформление с декабря по февраль.</p>
     <div class="sec">Показывать</div>
     ${[["showClock","Часы и дату"],["showStats","Состояние сервера"],["showSearch","Поиск"],["showDesc","Описания плиток"],["showStatus","Статус сервисов"],["compact","Компактные плитки"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]?"checked":""}> ${l}</label>`).join("")}
     <label class="fl">Поиск через<select id="sSearch">${[["google","Google"],["ddg","DuckDuckGo"],["yandex","Яндекс"]].map(([k,l])=>`<option value="${k}" ${s.search===k?"selected":""}>${l}</option>`).join("")}</select></label>
@@ -285,6 +352,8 @@ function styleEditor(){const s=cfg.style;
     $("sCols").oninput=e=>{s.cols=Math.max(0,Math.min(8,+e.target.value||0));up()};
     $("sRad").oninput=e=>{s.radius=+e.target.value;$("sRadV").textContent=s.radius;up()};
     P.querySelectorAll("[data-sk]").forEach(c=>c.onchange=()=>{s[c.dataset.sk]=c.checked;up()});
+    $("sSeason").onclick=e=>{const b=e.target.closest("[data-se]");if(!b)return;s.season=b.dataset.se;P.querySelectorAll("[data-se]").forEach(x=>x.classList.toggle("on",x===b));up()};
+    $("sSnowA").oninput=e=>{s.snowAmount=+e.target.value;up()};
     $("sSearch").onchange=e=>{s.search=e.target.value};
     $("sReset").onclick=async()=>{cfg.style=(await api("default")).style;styleEditor();applyStyle()};
   })}

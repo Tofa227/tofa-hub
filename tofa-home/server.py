@@ -55,7 +55,7 @@ DEFAULT = {
     "name": "",
     "style": {
         "accent": "#3d9bff", "bg": "lifehub", "bgImage": "", "tiles": "glass", "cols": 0, "radius": 18,
-        "bgDim": 60, "showClock": True, "showStats": True, "showSearch": True, "showDesc": True, "showStatus": True,
+        "bgDim": 60, "season": "auto", "snow": True, "snowAmount": 2, "snowCaps": True, "tree": True, "garland": True, "showClock": True, "showStats": True, "showSearch": True, "showDesc": True, "showStatus": True,
         "search": "google", "compact": False,
     },
     "groups": [
