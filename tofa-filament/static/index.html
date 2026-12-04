@@ -87,20 +87,45 @@ canvas.label{background:#fff;border-radius:6px;max-width:100%;image-rendering:pi
 .idea .gt{display:grid;grid-template-columns:1fr 1fr;gap:6px}.idea .gt input{padding:7px 8px;font-size:13px}
 .lfetch{display:flex;gap:8px}.lfetch input{flex:1}
 #bPreview{max-width:120px;border-radius:10px;display:none;margin-top:8px}
-@media (max-width:560px){nav button{padding:7px 8px}}
+/* ---------- три раскладки: телефон (<700) · планшет (700–1099) · ПК (≥1100) ---------- */
+@media (max-width:699px){
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;flex-wrap:nowrap;overflow-x:auto;gap:2px;scrollbar-width:none;
+    background:rgba(8,14,25,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:1 0 auto;min-width:66px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;padding:6px 6px;white-space:nowrap}
+  nav button::before{content:attr(data-ico);font-size:20px;line-height:1.1;filter:grayscale(1) opacity(.6)}
+  nav button.on{background:none;box-shadow:none}
+  nav button.on::before{filter:drop-shadow(0 0 8px rgba(61,155,255,.5))}
+  main{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .bar{justify-content:center}
+  header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(5,10,19,.97)}
+}
+@media (min-width:700px) and (max-width:1099px){
+  nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+  nav button{white-space:nowrap}
+}
+@media (min-width:1100px){
+  .bar,main{max-width:1240px}
+  .bar{padding:12px 24px}main{padding:20px 24px}
+  .ideas{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  #calc.on{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
+  #calc.on>.card{margin-bottom:0}
+  #calc.on>:not(.card){grid-column:1/-1}
+}
 </style>
 </head>
 <body>
 <header><div class="bar">
   <div class="logo">TOFA<span>3D</span> <span class="muted small" style="color:var(--muted)">филамент</span></div>
   <nav>
-    <button data-tab="stock" class="on">Склад</button>
-    <button data-tab="buy">Покупки</button>
-    <button data-tab="models">Модели</button>
-    <button data-tab="calc">Калькулятор</button>
-    <button data-tab="printer">Принтер</button>
-    <button data-tab="hist">История</button>
-    <button data-tab="settings">Настройки</button>
+    <button data-ico="📦" data-tab="stock" class="on">Склад</button>
+    <button data-ico="🛒" data-tab="buy">Покупки</button>
+    <button data-ico="🧩" data-tab="models">Модели</button>
+    <button data-ico="🧮" data-tab="calc">Калькулятор</button>
+    <button data-ico="🖨️" data-tab="printer">Принтер</button>
+    <button data-ico="📜" data-tab="hist">История</button>
+    <button data-ico="⚙️" data-tab="settings">Настройки</button>
   </nav>
 </div></header>
 
