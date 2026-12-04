@@ -197,6 +197,61 @@ td{padding:8px 10px;border-top:1px solid var(--line);text-align:right;white-spac
 .lg{display:flex;gap:16px;font-size:12px;color:var(--muted);flex-wrap:wrap}
 .lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
 .note{font-size:12.5px;color:var(--muted2);margin:0;line-height:1.5}
+
+/* ---------- три раскладки: телефон (<700) · планшет (700–1099) · ПК (≥1100) ---------- */
+@media (min-width:700px){
+  :root{--rail:92px}
+  body{padding-left:calc(var(--rail) + 24px);padding-right:24px}
+  .app{max-width:980px;padding-bottom:40px}
+  .topbar{margin-inline:-24px;padding-inline:24px}
+  .nav{top:0;bottom:0;right:auto;width:var(--rail);border-top:0;border-right:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top,0px)) 0 0}
+  .nav-in{grid-template-columns:1fr;grid-auto-rows:76px;height:auto;max-width:none}
+  .nav button{font-size:11.5px;gap:6px}
+  .fab{bottom:28px;right:28px}
+  /* панель → окно по центру */
+  .sheet{top:50%;bottom:auto;left:50%;right:auto;width:min(560px,calc(100vw - 48px));transform:translate(-50%,-50%);max-height:86vh;border-radius:22px;border-bottom:1px solid var(--line2);
+    padding:14px 24px 22px}
+  .sheet .grab{display:none}
+  @media (prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:pop .2s ease-out}@keyframes pop{from{transform:translate(-50%,-46%);opacity:.4}}}
+  /* главная — две колонки */
+  .screen[data-s="home"]{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+  .screen[data-s="home"]>.topbar,.screen[data-s="home"]>.monthbar,.screen[data-s="home"]>.progress{grid-column:1/-1}
+  .screen[data-s="home"]>.pair{grid-template-columns:1fr;align-self:stretch}
+  .screen[data-s="home"]>#h-up-card[hidden]+.card{grid-column:1/-1}
+  .screen[data-s="home"]>.hero{display:flex;flex-direction:column;justify-content:center;min-height:100%}
+  .hero .v{font-size:42px}
+  /* аналитика и «Ещё» — сеткой */
+  .screen[data-s="stats"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .screen[data-s="stats"]>.topbar,.screen[data-s="stats"]>.monthbar,.screen[data-s="stats"]>.seg{grid-column:1/-1}
+  .screen[data-s="stats"]>.seg{max-width:420px}
+  .screen[data-s="more"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .screen[data-s="more"]>.topbar,.screen[data-s="more"]>.note,.screen[data-s="more"]>input{grid-column:1/-1}
+  #subList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .screen[data-s="ops"]>.seg{max-width:420px}
+}
+@media (min-width:1100px){
+  :root{--rail:236px}
+  .app{max-width:1180px}
+  .nav{padding:calc(22px + env(safe-area-inset-top,0px)) 14px 0}
+  .nav-in::before{content:"TOFA";order:-2;display:block;font-size:11px;letter-spacing:4px;font-weight:700;color:var(--accent);padding:0 12px}
+  .nav-in::after{content:"Кошелёк";order:-1;display:block;font-size:20px;font-weight:800;padding:0 12px 6px;color:var(--ink)}
+  .nav-in{grid-auto-rows:auto;gap:4px}
+  .nav button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:15px;font-weight:500;padding:12px;border-radius:12px;color:var(--muted)}
+  .nav button:first-child{margin-top:18px}
+  .nav button[aria-current="page"]{background:linear-gradient(180deg,#15365f,#0f2747);box-shadow:inset 3px 0 0 var(--accent);color:var(--accent2)}
+  .nav button[aria-current="page"] svg.i{background:none;width:22px;height:22px;padding:0}
+  .screen[data-s="home"]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+  .screen[data-s="home"]>.hero{grid-column:1}
+  .screen[data-s="home"]>.pair{grid-column:2}
+  .screen[data-s="home"]>#h-up-card{grid-column:3;grid-row:3}
+  .screen[data-s="home"]>.card:last-child{grid-column:1/-1}
+  .screen[data-s="home"]:has(#h-up-card[hidden])>.hero{grid-column:1/3}
+  .screen[data-s="home"]:has(#h-up-card[hidden])>.pair{grid-column:3}
+  #subList{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .screen[data-s="ops"] #opsList{columns:2;column-gap:32px}
+  .screen[data-s="ops"] #opsList .day-h{break-after:avoid}
+  .screen[data-s="ops"] #opsList .row-i{break-inside:avoid}
+}
 </style>
 </head>
 <body>
