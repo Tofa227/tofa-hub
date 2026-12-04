@@ -1,0 +1,46 @@
+name: tofa-home
+services:
+  tofa-home:
+    image: python:3.12-alpine
+    container_name: tofa-home
+    command: ["python", "-u", "/app/server.py"]
+    working_dir: /app
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Budapest
+      SERVER_IP: 192.168.1.101
+    ports:
+      - target: 8080
+        published: "7900"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/tofa-home
+        target: /app
+        read_only: true
+      - type: bind
+        source: /DATA/AppData/tofa-home/data
+        target: /data
+      - type: bind
+        source: /DATA
+        target: /host-data
+        read_only: true
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+x-casaos:
+  architectures: [amd64]
+  main: tofa-home
+  author: TOFA
+  category: Utilities
+  title:
+    en_us: TOFA Home
+  tagline:
+    en_us: Start page with in-page editor
+  description:
+    en_us: Home server start page — tiles, live numbers from TOFA apps, service status, editable right on the page.
+  icon: http://192.168.1.101:7900/icon.png
+  index: /
+  port_map: "7900"
+  scheme: http

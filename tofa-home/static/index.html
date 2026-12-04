@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TOFA Home</title>
+<meta name="theme-color" content="#050a13">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* Стартовая страница сервера в теме TOFA Life Hub. Всё оформление — через переменные, их меняет редактор стиля */
+:root{--accent:#3d9bff;--radius:18px;--bg:#050a13;--ink:#eaf1fb;--muted:#8291a9;--muted2:#5d6c84;--line:rgba(120,160,220,.16);
+  --tile:rgba(14,25,43,.62);--tile-b:rgba(120,160,220,.16);--glow:color-mix(in srgb,var(--accent) 40%,transparent);--good:#2fd16b;--bad:#ff4d5e;--warn:#ffb340;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--ink);font:15px/1.45 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;background-attachment:fixed;background-size:cover;background-position:center;
+  padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) calc(110px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+body.bg-lifehub{background-image:radial-gradient(120% 70% at 50% 0%,#0f2240 0%,#050a13 62%)}
+body.bg-deep{background:#030509}
+body.bg-aurora{background-image:radial-gradient(90% 60% at 15% 0%,#3a1e6e 0%,transparent 60%),radial-gradient(80% 60% at 90% 10%,#0e4d6e 0%,transparent 60%),linear-gradient(#060814,#060814)}
+body.bg-forest{background-image:radial-gradient(110% 70% at 50% 0%,#0f3326 0%,#04100b 65%)}
+body.bg-sunset{background-image:radial-gradient(110% 70% at 50% 0%,#4a1f2a 0%,#120810 65%)}
+body.bg-image{background-color:#050a13}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(13,23,39,.9);border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%;min-width:0;outline:0}
+input:focus,select:focus{border-color:var(--accent)}
+input[type=color]{padding:3px;height:44px;width:56px;flex:none}
+input[type=checkbox]{width:20px;height:20px;padding:0;accent-color:var(--accent);flex:none}
+.wrap{max-width:1240px;margin:0 auto}
+
+/* шапка */
+.head{display:flex;align-items:flex-end;gap:16px;padding:26px 0 16px;flex-wrap:wrap}
+.hello{flex:1;min-width:220px}
+.brand{font-size:11px;font-weight:700;letter-spacing:5px;color:var(--accent);text-shadow:0 0 14px var(--glow)}
+.hello h1{margin:2px 0 0;font-size:clamp(26px,4vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.hello p{margin:4px 0 0;color:var(--muted)}
+.clock{text-align:right}
+.clock b{display:block;font-size:clamp(34px,5vw,52px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock span{color:var(--muted);font-size:14px}
+.tools{display:flex;gap:8px;align-self:flex-start}
+.tb{height:42px;min-width:42px;padding:0 12px;border-radius:12px;background:var(--tile);border:1px solid var(--tile-b);display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;backdrop-filter:blur(10px)}
+.tb.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 20px var(--glow)}
+.stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--tile);border:1px solid var(--tile-b);font-size:13px;color:var(--muted);backdrop-filter:blur(10px)}
+.chip b{color:var(--ink);font-variant-numeric:tabular-nums}
+.chip i{display:block;width:46px;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.chip i s{display:block;height:100%;background:var(--accent);text-decoration:none}
+.chip i s.warn{background:var(--warn)} .chip i s.bad{background:var(--bad)}
+.search{display:flex;align-items:center;gap:10px;margin-bottom:22px;padding:0 6px 0 16px;border-radius:16px;background:var(--tile);border:1px solid var(--tile-b);backdrop-filter:blur(12px)}
+.search input{border:0;background:none;padding:14px 0;font-size:16px}
+.search button{height:40px;width:40px;border-radius:11px;background:var(--accent);color:#fff}
+
+/* группы и плитки */
+.group{margin-bottom:26px}
+.gh{display:flex;align-items:center;gap:10px;margin:0 2px 10px}
+.gh h2{margin:0;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);flex:1}
+.gh input{max-width:260px;padding:7px 10px;font-size:15px;font-weight:600}
+.ghandle{cursor:grab;color:var(--muted2);font-size:18px;padding:4px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(var(--min,180px),1fr));min-height:20px}
+.tile{position:relative;display:flex;flex-direction:column;gap:10px;padding:15px;border-radius:var(--radius);color:inherit;text-decoration:none;min-width:0;
+  background:var(--tile);border:1px solid var(--tile-b);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:transform .15s,border-color .15s,box-shadow .15s}
+.tile:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tile.w2{grid-column:span 2}
+.t-top{display:flex;align-items:center;gap:12px;min-width:0}
+.ico{width:46px;height:46px;flex:none;border-radius:13px;display:grid;place-items:center;font-size:25px;background:color-mix(in srgb,var(--accent) 14%,rgba(255,255,255,.03));border:1px solid color-mix(in srgb,var(--accent) 22%,transparent);overflow:hidden}
+.ico img{width:72%;height:72%;object-fit:contain}
+.t-name{min-width:0;flex:1}
+.t-name b{display:block;font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t-name small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{position:absolute;top:12px;right:12px;width:9px;height:9px;border-radius:50%;background:var(--muted2)}
+.dot.up{background:var(--good);box-shadow:0 0 8px var(--good)} .dot.down{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.ms{position:absolute;top:8px;right:28px;font-size:10.5px;color:var(--muted2)}
+.wv{display:flex;gap:8px;flex-wrap:wrap}
+.wv div{flex:1 1 70px;min-width:0;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.04)}
+.wv small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wv .err{font-size:12px;color:var(--muted2)}
+/* вид плиток */
+body.t-solid .tile,body.t-solid .chip,body.t-solid .search,body.t-solid .tb:not(.on){background:#0d1727;border-color:#1b2a43;backdrop-filter:none}
+body.t-outline .tile,body.t-outline .chip,body.t-outline .search,body.t-outline .tb:not(.on){background:transparent;border-color:rgba(160,190,240,.22);backdrop-filter:none}
+body.compact .tile{padding:11px;gap:7px}body.compact .ico{width:38px;height:38px;font-size:21px}body.compact .wv div{padding:5px 8px}
+body.nodesc .t-name small{display:none}
+body.nostatus .dot,body.nostatus .ms{display:none}
+
+/* режим редактирования */
+body.edit .tile{cursor:grab;animation:wob .35s ease-in-out infinite alternate}
+@keyframes wob{from{transform:rotate(-.35deg)}to{transform:rotate(.35deg)}}
+body.edit .tile:hover{transform:none}
+.tile .pen{display:none;position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:9px;background:var(--accent);color:#fff;place-items:center;font-size:14px}
+body.edit .tile .pen{display:grid} body.edit .tile .dot,body.edit .tile .ms{display:none}
+.addtile{display:grid;place-items:center;min-height:90px;border-radius:var(--radius);border:1.5px dashed color-mix(in srgb,var(--accent) 50%,transparent);color:var(--accent);font-weight:600;background:transparent}
+.addgroup{width:100%;padding:16px;border-radius:var(--radius);border:1.5px dashed var(--line);color:var(--muted);font-weight:600;margin-bottom:20px}
+.sortable-ghost{opacity:.35}
+.sortable-chosen{box-shadow:0 0 0 2px var(--accent)}
+.ebar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;display:flex;gap:8px;padding:8px;border-radius:18px;background:rgba(9,18,31,.92);border:1px solid var(--line);backdrop-filter:blur(14px);box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:calc(100vw - 24px)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:13px;font-weight:600;background:var(--accent);color:#fff;box-shadow:0 6px 20px var(--glow);white-space:nowrap}
+.btn.ghost{background:rgba(255,255,255,.06);box-shadow:none;color:var(--ink)}
+.btn.danger{background:none;border:1px solid var(--bad);color:var(--bad);box-shadow:none}
+.btn.w{width:100%}
+
+/* панель справа / снизу */
+.ov{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45)}
+.panel{position:fixed;z-index:41;top:0;right:0;bottom:0;width:min(420px,100vw);overflow-y:auto;overscroll-behavior:contain;background:#09121f;border-left:1px solid var(--line);padding:18px 18px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:-20px 0 50px rgba(0,0,0,.45)}
+@media (max-width:640px){.panel{top:auto;left:0;width:100%;max-height:88vh;border-left:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0}}
+@media (prefers-reduced-motion:no-preference){.panel:not([hidden]){animation:sl .22s ease-out}@keyframes sl{from{opacity:.3;transform:translateY(24px)}}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:14px}.ph h3{flex:1;margin:0;font-size:18px}
+.x{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.06);display:grid;place-items:center;flex:none}
+.pb{display:flex;flex-direction:column;gap:12px}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sec{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+.chk{display:flex;align-items:center;gap:10px;font-size:14.5px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{padding:9px 13px;border-radius:11px;background:rgba(255,255,255,.05);border:1.5px solid transparent;font-size:13.5px}
+.opt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.sw{width:36px;height:36px;border-radius:50%;border:2px solid transparent}
+.sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.bgp{width:64px;height:42px;border-radius:10px;border:2px solid transparent}
+.bgp.on{border-color:var(--accent)}
+.frow{display:grid;grid-template-columns:1fr 1fr 70px 36px;gap:6px;align-items:center}
+.frow input{padding:8px 9px;font-size:14px}
+.probe{display:flex;flex-wrap:wrap;gap:6px}
+.probe button{font-size:12.5px;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.06)}
+.probe button span{color:var(--muted)}
+.hint{font-size:12.5px;color:var(--muted2);margin:0;line-height:1.5}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:60;background:#1a2a44;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px}
+@media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tile.w2{grid-column:span 2}.clock{text-align:left}.head{padding-top:18px}}
+</style>
+</head>
+<body class="bg-lifehub t-glass">
+<div class="wrap">
+  <header class="head">
+    <div class="hello"><div class="brand">TOFA</div><h1 id="greet">TOFA Home</h1><p id="sub"></p></div>
+    <div class="clock" id="clockBox"><b id="clock">--:--</b><span id="date"></span></div>
+    <div class="tools"><button class="tb" id="editBtn" title="Редактировать">✏️ <span>Изменить</span></button></div>
+  </header>
+  <div class="stats" id="stats"></div>
+  <form class="search" id="searchBox"><span>🔍</span><input id="q" placeholder="Поиск в интернете или по плиткам" autocomplete="off"><button type="submit">➤</button></form>
+  <main id="groups"></main>
+  <button class="addgroup" id="addGroup" hidden>＋ Новая группа</button>
+</div>
+<div class="ebar" id="ebar" hidden>
+  <button class="btn ghost" id="styleBtn">🎨 Стиль</button>
+  <button class="btn ghost" id="cancelBtn">Отмена</button>
+  <button class="btn" id="saveBtn">Сохранить</button>
+</div>
+<div class="ov" id="ov" hidden></div>
+<aside class="panel" id="panel" hidden></aside>
+<div class="toast" id="toast" hidden></div>
+<script src="Sortable.min.js"></script>
+<script>
+{
+let cfg=null,saved="",edit=false,status={},wdata={},sys={},sortables=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(el._t);el._t=setTimeout(()=>el.hidden=true,2400)}
+async function api(p,opt){const r=await fetch("api/"+p,{cache:"no-store",...opt});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+
+const ACCENTS=["#3d9bff","#ff8a3d","#2fd16b","#b06bff","#ff5a7a","#22c3e6","#ffcf5c"];
+const BGS=[["lifehub","Life Hub","radial-gradient(120% 90% at 50% 0%,#0f2240,#050a13)"],["deep","Тёмный","#030509"],["aurora","Аврора","linear-gradient(120deg,#3a1e6e,#0e4d6e)"],
+  ["forest","Лес","radial-gradient(120% 90% at 50% 0%,#0f3326,#04100b)"],["sunset","Закат","radial-gradient(120% 90% at 50% 0%,#4a1f2a,#120810)"],["image","Фото","#1b2a43"]];
+const PRESETS={koshelek:["Кошелёк",":8095/api/summary",[["expenses","Расходы"," Ft"],["income","Доходы"," Ft"],["ops","Операций",""]]],
+  kitchen:["TOFA Кухня",":7915/api/summary",[["items","Продуктов",""],["soon","Истекает",""],["expired","Просрочено",""],["shop","Купить",""]]],
+  filament:["TOFA3D Filament",":7914/api/summary",[["kg","Филамент"," кг"],["low","Заканч.",""],["printer","P2S",""],["buy","Купить",""]]]};
+
+/* ---------- оформление ---------- */
+function applyStyle(){const s=cfg.style,b=document.body;
+  b.className=`bg-${s.bg} t-${s.tiles}${s.compact?" compact":""}${s.showDesc?"":" nodesc"}${s.showStatus?"":" nostatus"}${edit?" edit":""}`;
+  b.style.backgroundImage=s.bg==="image"&&s.bgImage?`linear-gradient(rgba(5,10,19,.55),rgba(5,10,19,.75)),url("${s.bgImage.replace(/"/g,"")}")`:"";
+  const r=document.documentElement.style;r.setProperty("--accent",s.accent);r.setProperty("--radius",(s.radius??18)+"px");
+  document.querySelectorAll(".grid").forEach(g=>g.style.gridTemplateColumns=s.cols?`repeat(${s.cols},minmax(0,1fr))`:"");
+  $("clockBox").hidden=!s.showClock;$("stats").hidden=!s.showStats;$("searchBox").hidden=!s.showSearch;
+  document.title=cfg.title||"TOFA Home";}
+
+/* ---------- плитки ---------- */
+const pick=(o,path)=>String(path).split(".").reduce((a,k)=>a==null?a:a[k],o);
+const fmtv=v=>typeof v==="number"?v.toLocaleString("ru-RU",{maximumFractionDigits:2}):v==null||v===""?"—":String(v);
+const icon=i=>/^(https?:)?\/\/|^\/|\.(png|svg|jpe?g|webp|ico)$/i.test(i||"")?`<img src="${esc(i)}" alt="" onerror="this.replaceWith('🔗')">`:esc(i||"🔗");
+function tileHtml(t){const st=status[t.id],wd=wdata[t.id],fs=(t.widget&&t.widget.fields)||[];
+  return `<a class="tile${t.size==2?" w2":""}" data-id="${esc(t.id)}" href="${esc(t.url||"#")}" ${t.newTab?'target="_blank" rel="noopener"':""}>
+    <div class="t-top"><div class="ico">${icon(t.icon)}</div><div class="t-name"><b>${esc(t.name)}</b>${t.desc?`<small>${esc(t.desc)}</small>`:""}</div></div>
+    ${t.check!==false&&t.url?`<span class="dot ${st?st.up?"up":"down":""}" title="${st?st.up?"Работает":"Не отвечает: "+esc(st.error||st.code):"Проверяю…"}"></span>${st&&st.up?`<span class="ms">${st.ms} мс</span>`:""}`:""}
+    ${fs.length?`<div class="wv">${wd&&wd.error?`<span class="err">нет данных</span>`:fs.map(f=>`<div><small>${esc(f.label||f.field)}</small><b>${wd&&wd.data?esc(fmtv(pick(wd.data,f.field)))+esc(f.suffix||""):"…"}</b></div>`).join("")}</div>`:""}
+    <span class="pen">✎</span></a>`}
+function render(){
+  $("groups").innerHTML=cfg.groups.map(g=>`<section class="group" data-gid="${esc(g.id)}">
+    <div class="gh">${edit?`<span class="ghandle" title="Перетащить группу">⠿</span><input value="${esc(g.name)}" data-gname="${esc(g.id)}"><button class="x" data-gdel="${esc(g.id)}" title="Удалить группу">🗑</button>`:`<h2>${esc(g.name)}</h2>`}</div>
+    <div class="grid" data-gid="${esc(g.id)}">${(g.tiles||[]).map(tileHtml).join("")}${edit?`<button class="addtile" data-gadd="${esc(g.id)}">＋ Плитка</button>`:""}</div></section>`).join("")
+    ||`<p class="hint">Пусто. Нажми «Изменить», чтобы добавить группу и плитки.</p>`;
+  $("addGroup").hidden=!edit;$("ebar").hidden=!edit;$("editBtn").classList.toggle("on",edit);$("editBtn").querySelector("span").textContent=edit?"Готово":"Изменить";
+  applyStyle();setupSort();greet();}
+function refreshTiles(){if(edit)return;document.querySelectorAll(".tile").forEach(el=>{const t=findTile(el.dataset.id);if(t)el.outerHTML=tileHtml(t)})}
+const findTile=id=>{for(const g of cfg.groups)for(const t of g.tiles||[])if(t.id===id)return t;return null};
+
+/* ---------- перетаскивание ---------- */
+function setupSort(){sortables.forEach(s=>s.destroy());sortables=[];if(!edit||!window.Sortable)return;
+  sortables.push(Sortable.create($("groups"),{handle:".ghandle",animation:160,draggable:".group",onEnd:syncOrder}));
+  document.querySelectorAll(".grid").forEach(g=>sortables.push(Sortable.create(g,{group:"tiles",animation:160,draggable:".tile",filter:".addtile",
+    delayOnTouchOnly:true,delay:180,onEnd:syncOrder,onMove:e=>!e.related.classList.contains("addtile")||e.willInsertAfter===false})))}
+function syncOrder(){const map={};cfg.groups.forEach(g=>(g.tiles||[]).forEach(t=>map[t.id]=t));
+  const gmap=Object.fromEntries(cfg.groups.map(g=>[g.id,g]));
+  cfg.groups=[...document.querySelectorAll("#groups .group")].map(s=>{const g=gmap[s.dataset.gid];
+    g.tiles=[...s.querySelectorAll(".tile")].map(el=>map[el.dataset.id]).filter(Boolean);return g});
+  render()}
+
+/* ---------- шапка ---------- */
+function greet(){const h=new Date().getHours(),p=h<5?"Доброй ночи":h<12?"Доброе утро":h<18?"Добрый день":"Добрый вечер";
+  $("greet").textContent=cfg.name?`${p}, ${cfg.name}`:(cfg.title||"TOFA Home");$("sub").textContent=cfg.name?(cfg.title||"TOFA Home"):p}
+function tick(){const d=new Date();$("clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+  $("date").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})}
+function renderStats(){const s=sys,bar=(v,lim=[70,90])=>`<i><s class="${v>=lim[1]?"bad":v>=lim[0]?"warn":""}" style="width:${v||0}%"></s></i>`,c=[];
+  if(s.cpu!=null)c.push(`<div class="chip">⚙️ CPU <b>${s.cpu}%</b>${bar(s.cpu)}</div>`);
+  if(s.ram!=null)c.push(`<div class="chip">🧠 RAM <b>${s.ram}%</b>${bar(s.ram)}</div>`);
+  if(s.disk!=null)c.push(`<div class="chip">💾 Диск <b>${s.disk}%</b>${bar(s.disk,[80,92])} <span>своб. ${s.disk_free_gb} ГБ</span></div>`);
+  if(s.temp!=null)c.push(`<div class="chip">🌡️ <b>${s.temp}°</b></div>`);
+  if(s.uptime_h!=null)c.push(`<div class="chip">⏱ <b>${s.uptime_h>=48?Math.round(s.uptime_h/24)+" дн.":s.uptime_h+" ч"}</b></div>`);
+  const up=Object.values(status),bad=up.filter(x=>!x.up).length;if(up.length)c.push(`<div class="chip">${bad?"🔴":"🟢"} <b>${up.length-bad}/${up.length}</b> сервисов</div>`);
+  $("stats").innerHTML=c.join("")}
+
+/* ---------- данные ---------- */
+async function poll(kind){try{
+  if(kind==="status"){status=await api("status");refreshTiles();renderStats()}
+  if(kind==="w"){wdata=await api("widgets");refreshTiles()}
+  if(kind==="sys"){sys=await api("system");renderStats()}}catch(e){}}
+
+/* ---------- панели ---------- */
+function openPanel(html,onOpen){const p=$("panel");p.innerHTML=html;p.hidden=false;$("ov").hidden=false;p.scrollTop=0;onOpen&&onOpen()}
+function closePanel(){$("panel").hidden=true;$("ov").hidden=true}
+$("ov").onclick=closePanel;
+
+function styleEditor(){const s=cfg.style;
+  openPanel(`<div class="ph"><h3>🎨 Стиль</h3><button class="x" data-close>✕</button></div><div class="pb">
+    <div class="two"><label class="fl">Заголовок<input id="sTitle" value="${esc(cfg.title)}"></label><label class="fl">Имя для приветствия<input id="sName" value="${esc(cfg.name||"")}" placeholder="Андрий"></label></div>
+    <div class="sec">Акцент</div><div class="opts" id="sAcc">${ACCENTS.map(c=>`<button class="sw ${s.accent===c?"on":""}" data-c="${c}" style="background:${c}"></button>`).join("")}<input type="color" id="sAccC" value="${esc(s.accent)}"></div>
+    <div class="sec">Фон</div><div class="opts" id="sBg">${BGS.map(([k,l,css])=>`<button class="bgp ${s.bg===k?"on":""}" data-bg="${k}" style="background:${css}" title="${l}"></button>`).join("")}</div>
+    <label class="fl" id="sImgL" ${s.bg==="image"?"":"hidden"}>Ссылка на картинку фона<input id="sImg" value="${esc(s.bgImage)}" placeholder="https://…"></label>
+    <div class="sec">Плитки</div><div class="opts" id="sTiles">${[["glass","Стекло"],["solid","Плотные"],["outline","Контур"]].map(([k,l])=>`<button class="opt ${s.tiles===k?"on":""}" data-t="${k}">${l}</button>`).join("")}</div>
+    <div class="two"><label class="fl">Колонок (0 = авто)<input id="sCols" type="number" min="0" max="8" value="${s.cols||0}"></label><label class="fl">Скругление: <span id="sRadV">${s.radius}</span> px<input id="sRad" type="range" min="4" max="30" value="${s.radius}" style="padding:0"></label></div>
+    <div class="sec">Показывать</div>
+    ${[["showClock","Часы и дату"],["showStats","Состояние сервера"],["showSearch","Поиск"],["showDesc","Описания плиток"],["showStatus","Статус сервисов"],["compact","Компактные плитки"]].map(([k,l])=>`<label class="chk"><input type="checkbox" data-sk="${k}" ${s[k]?"checked":""}> ${l}</label>`).join("")}
+    <label class="fl">Поиск через<select id="sSearch">${[["google","Google"],["ddg","DuckDuckGo"],["yandex","Яндекс"]].map(([k,l])=>`<option value="${k}" ${s.search===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <button class="btn ghost w" id="sReset">Вернуть стиль по умолчанию</button>
+    <p class="hint">Изменения видны сразу. Чтобы сохранить — «Сохранить» внизу.</p></div>`,()=>{
+    const P=$("panel"),up=()=>{applyStyle();greet()};
+    $("sTitle").oninput=e=>{cfg.title=e.target.value;up()};$("sName").oninput=e=>{cfg.name=e.target.value;up()};
+    $("sAcc").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;s.accent=b.dataset.c;$("sAccC").value=s.accent;P.querySelectorAll(".sw").forEach(x=>x.classList.toggle("on",x===b));up()};
+    $("sAccC").oninput=e=>{s.accent=e.target.value;P.querySelectorAll(".sw").forEach(x=>x.classList.remove("on"));up()};
+    $("sBg").onclick=e=>{const b=e.target.closest("[data-bg]");if(!b)return;s.bg=b.dataset.bg;P.querySelectorAll(".bgp").forEach(x=>x.classList.toggle("on",x===b));$("sImgL").hidden=s.bg!=="image";up()};
+    $("sImg").oninput=e=>{s.bgImage=e.target.value.trim();up()};
+    $("sTiles").onclick=e=>{const b=e.target.closest("[data-t]");if(!b)return;s.tiles=b.dataset.t;P.querySelectorAll(".opt").forEach(x=>x.classList.toggle("on",x===b));up()};
+    $("sCols").oninput=e=>{s.cols=Math.max(0,Math.min(8,+e.target.value||0));up()};
+    $("sRad").oninput=e=>{s.radius=+e.target.value;$("sRadV").textContent=s.radius;up()};
+    P.querySelectorAll("[data-sk]").forEach(c=>c.onchange=()=>{s[c.dataset.sk]=c.checked;up()});
+    $("sSearch").onchange=e=>{s.search=e.target.value};
+    $("sReset").onclick=async()=>{cfg.style=(await api("default")).style;styleEditor();applyStyle()};
+  })}
+
+let ed=null;
+function tileEditor(id,gid){
+  const t=id?findTile(id):{id:uid(),name:"",url:"",icon:"🔗",desc:"",size:1,check:true,newTab:false,widget:null};
+  ed={t:JSON.parse(JSON.stringify(t)),isNew:!id,gid};if(!ed.t.widget)ed.t.widget={url:"",fields:[]};
+  openPanel(`<div class="ph"><h3>${id?"Плитка":"Новая плитка"}</h3><button class="x" data-close>✕</button></div><div class="pb">
+    <label class="fl">Название<input id="eName" value="${esc(ed.t.name)}" placeholder="Immich"></label>
+    <label class="fl">Адрес<input id="eUrl" value="${esc(ed.t.url)}" placeholder="http://192.168.1.101:2283"></label>
+    <div class="two"><label class="fl">Иконка — эмодзи или ссылка<input id="eIcon" value="${esc(ed.t.icon)}"></label><label class="fl">Размер<select id="eSize"><option value="1">Обычная</option><option value="2" ${ed.t.size==2?"selected":""}>Широкая</option></select></label></div>
+    <label class="fl">Описание<input id="eDesc" value="${esc(ed.t.desc)}"></label>
+    <label class="chk"><input type="checkbox" id="eCheck" ${ed.t.check!==false?"checked":""}> Проверять, работает ли сервис</label>
+    <label class="chk"><input type="checkbox" id="eTab" ${ed.t.newTab?"checked":""}> Открывать в новой вкладке</label>
+    <div class="sec">Живые цифры (виджет)</div>
+    <div class="opts" id="ePre">${Object.entries(PRESETS).map(([k,[n]])=>`<button class="opt" data-pre="${k}">${n}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px"><input id="eWUrl" value="${esc(ed.t.widget.url)}" placeholder="http://…/api/summary (JSON)"><button class="btn ghost" id="eProbe">Проверить</button></div>
+    <div class="probe" id="eProbeOut"></div>
+    <div class="pb" id="eFields" style="gap:6px"></div>
+    <button class="btn ghost w" id="eAddF">＋ Поле</button>
+    <p class="hint">Виджет берёт числа из любого адреса, который отдаёт JSON. Нажми «Проверить» — появятся поля, нажми на нужное, чтобы добавить.</p>
+    <button class="btn w" id="eOk">${id?"Готово":"Добавить плитку"}</button>
+    ${id?`<button class="btn danger w" id="eDel">Удалить плитку</button>`:""}</div>`,()=>{
+    drawFields();
+    $("ePre").onclick=e=>{const b=e.target.closest("[data-pre]");if(!b)return;const [n,path,fs]=PRESETS[b.dataset.pre],host=location.hostname;
+      $("eWUrl").value=`http://${host}${path}`;ed.t.widget.fields=fs.map(([field,label,suffix])=>({field,label,suffix}));
+      if(!$("eName").value)$("eName").value=n;if(!$("eUrl").value)$("eUrl").value=`http://${host}${path.split("/api")[0]}`;drawFields()};
+    $("eProbe").onclick=async()=>{const out=$("eProbeOut");out.textContent="Загружаю…";
+      try{const r=await api("probe?url="+encodeURIComponent($("eWUrl").value.trim()));if(r.error)throw new Error(r.error);
+        const flat=[],walk=(o,p)=>{if(o&&typeof o==="object"&&!Array.isArray(o))Object.entries(o).forEach(([k,v])=>walk(v,p?p+"."+k:k));else if(p&&!Array.isArray(o))flat.push([p,o])};walk(r.data,"");
+        out.innerHTML=flat.slice(0,40).map(([k,v])=>`<button data-f="${esc(k)}">${esc(k)} <span>${esc(String(v).slice(0,18))}</span></button>`).join("")||"Нет полей";
+      }catch(err){out.textContent="Ошибка: "+err.message}};
+    $("eProbeOut").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;readFields();ed.t.widget.fields.push({field:b.dataset.f,label:b.dataset.f,suffix:""});drawFields()};
+    $("eAddF").onclick=()=>{readFields();ed.t.widget.fields.push({field:"",label:"",suffix:""});drawFields()};
+    $("eOk").onclick=()=>{readFields();const t=ed.t;Object.assign(t,{name:$("eName").value.trim()||"Без названия",url:$("eUrl").value.trim(),icon:$("eIcon").value.trim()||"🔗",
+      desc:$("eDesc").value.trim(),size:+$("eSize").value,check:$("eCheck").checked,newTab:$("eTab").checked});
+      t.widget.url=$("eWUrl").value.trim();t.widget.fields=t.widget.fields.filter(f=>f.field);if(!t.widget.url||!t.widget.fields.length)t.widget=null;
+      if(ed.isNew)cfg.groups.find(g=>g.id===ed.gid).tiles.push(t);else{for(const g of cfg.groups){const i=(g.tiles||[]).findIndex(x=>x.id===t.id);if(i>=0)g.tiles[i]=t}}
+      closePanel();render();poll("status");poll("w")};
+    const d=$("eDel");d&&(d.onclick=()=>{if(!d.dataset.armed){d.dataset.armed=1;d.textContent="Точно удалить?";return}
+      cfg.groups.forEach(g=>g.tiles=(g.tiles||[]).filter(x=>x.id!==ed.t.id));closePanel();render()});
+  })}
+function drawFields(){$("eFields").innerHTML=ed.t.widget.fields.map((f,i)=>`<div class="frow"><input data-ff="${i}" value="${esc(f.field)}" placeholder="поле"><input data-fl="${i}" value="${esc(f.label)}" placeholder="подпись"><input data-fs="${i}" value="${esc(f.suffix||"")}" placeholder="ед."><button class="x" data-fdel="${i}">✕</button></div>`).join("")}
+function readFields(){document.querySelectorAll("[data-ff]").forEach(el=>{const i=+el.dataset.ff,f=ed.t.widget.fields[i];f.field=el.value.trim();f.label=document.querySelector(`[data-fl="${i}"]`).value;f.suffix=document.querySelector(`[data-fs="${i}"]`).value})}
+
+/* ---------- события ---------- */
+document.addEventListener("click",e=>{
+  if(e.target.closest("[data-close]"))return closePanel();
+  const fd=e.target.closest("[data-fdel]");if(fd){readFields();ed.t.widget.fields.splice(+fd.dataset.fdel,1);return drawFields()}
+  if(!edit)return;
+  const tile=e.target.closest(".tile");if(tile){e.preventDefault();return tileEditor(tile.dataset.id)}
+  const ga=e.target.closest("[data-gadd]");if(ga)return tileEditor(null,ga.dataset.gadd);
+  const gd=e.target.closest("[data-gdel]");if(gd){const g=cfg.groups.find(x=>x.id===gd.dataset.gdel);
+    if((g.tiles||[]).length&&!gd.dataset.armed){gd.dataset.armed=1;gd.textContent="?";toast("Нажми ещё раз, чтобы удалить группу с плитками");return}
+    cfg.groups=cfg.groups.filter(x=>x!==g);return render()}
+});
+document.addEventListener("input",e=>{const gn=e.target.dataset&&e.target.dataset.gname;if(gn){cfg.groups.find(g=>g.id===gn).name=e.target.value}});
+$("editBtn").onclick=()=>{if(edit){if(JSON.stringify(cfg)!==saved)return save();edit=false;return render()}saved=JSON.stringify(cfg);edit=true;render()};
+$("addGroup").onclick=()=>{cfg.groups.push({id:uid(),name:"Новая группа",tiles:[]});render();const ins=document.querySelectorAll("[data-gname]");ins[ins.length-1].select()};
+$("styleBtn").onclick=styleEditor;
+$("cancelBtn").onclick=()=>{cfg=JSON.parse(saved);edit=false;closePanel();render();toast("Изменения отменены")};
+async function save(){try{cfg=await api("config",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(cfg)});saved=JSON.stringify(cfg);edit=false;closePanel();render();toast("Сохранено");poll("status");poll("w")}catch(e){toast("Не сохранилось: "+e.message)}}
+$("saveBtn").onclick=save;
+$("searchBox").onsubmit=e=>{e.preventDefault();const q=$("q").value.trim();if(!q)return;
+  const hit=cfg.groups.flatMap(g=>g.tiles||[]).find(t=>t.name.toLowerCase().startsWith(q.toLowerCase()));
+  if(hit&&hit.url){location.href=hit.url;return}
+  const u={google:"https://www.google.com/search?q=",ddg:"https://duckduckgo.com/?q=",yandex:"https://yandex.ru/search/?text="}[cfg.style.search]||"https://www.google.com/search?q=";
+  location.href=u+encodeURIComponent(q)};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("panel").hidden)closePanel()});
+
+(async()=>{try{cfg=await api("config")}catch(e){cfg=await api("default").catch(()=>({title:"TOFA Home",style:{},groups:[]}))}
+  render();tick();setInterval(tick,1000);
+  poll("sys");poll("status");poll("w");setInterval(()=>poll("sys"),10000);setInterval(()=>poll("status"),30000);setInterval(()=>poll("w"),30000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){poll("status");poll("w");poll("sys")}})})();
+}
+</script>
+</body>
+</html>
