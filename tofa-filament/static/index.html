@@ -639,7 +639,7 @@ function renderModels(){
       ${p1?`<img loading="lazy" src="api/models/${m.id}/thumb/${p1.index}" alt="" onload="autoCrop(this)">`:""}
       <div class="body"><b>${esc(m.name)}</b> <span class="muted small">#${m.id}</span>
         ${m.product?`<br><span class="tag ams">${esc(m.product)}</span>`:""}
-        <div class="muted small" style="margin:4px 0 6px">${m.printed?`напечатано ${m.printed} раз · `:""}${m.sent_at?"на флешке принтера с "+new Date(m.sent_at*1000).toLocaleDateString("ru-RU"):"ещё не отправлялась"}</div>
+        <div class="muted small" style="margin:4px 0 6px">${m.printed?`напечатано ${m.printed} раз · `:""}${m.sent_at?"отправлено "+new Date(m.sent_at*1000).toLocaleDateString("ru-RU"):"ещё не отправлялась"}</div>
         ${m.notes?`<p class="small" style="margin:0 0 6px">${esc(m.notes)}</p>`:""}
         ${m.plates.map(p=>{const e=estimate(p),miss=p.filaments.filter(f=>!stockFor(f));
           return `<div class="plate"><div class="row small" style="justify-content:space-between"><b>${m.plates.length>1?"Пластина "+p.index:"Печать"}</b><span>${hm(p.seconds)} · ${fmt(p.grams,1)} г</span></div>
@@ -655,7 +655,7 @@ function renderModels(){
       </div></div>`;}).join(""):'<div class="muted">Моделей пока нет — загрузи первый .gcode.3mf.</div>';
   document.querySelectorAll("[data-send]").forEach(b=>b.onclick=async()=>{
     b.disabled=true;b.textContent="Отправляю…";
-    try{const r=await api(`models/${b.dataset.send}/send`,"POST");toast("На флешке: "+r.name);await loadModels();}
+    try{const r=await api(`models/${b.dataset.send}/send`,"POST");toast("Отправлено ✓");await loadModels();}
     catch(e){toast("Ошибка: "+e.message);b.disabled=false;b.textContent="На принтер";}});
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{
     const m=modelsList.find(x=>x.id==b.dataset.edit);
