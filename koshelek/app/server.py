@@ -64,6 +64,33 @@ def store(state, updated):
     os.replace(tmp, STATE_FILE)
 
 
+def summary(cur):
+    """Короткая сводка текущего месяца для плитки на TOFA Home."""
+    try:
+        S = json.loads(cur.get("state") or "{}")
+    except Exception:
+        S = {}
+    month = date.today().isoformat()[:7]
+    inc = out = 0.0
+    n_month = 0
+    for op in S.get("ops") or []:
+        d = str(op.get("date") or "")
+        if op.get("skip") or not d:
+            continue
+        if d[:7] == month or (op.get("rep") and d[:7] <= month):
+            try:
+                a = float(op.get("amount") or 0)
+            except (TypeError, ValueError):
+                a = 0
+            if op.get("type") == "in":
+                inc += a
+            else:
+                out += a
+            n_month += 1
+    return {"month": month, "income": round(inc), "expenses": round(out), "left": round(inc - out),
+            "ops": n_month, "currency": S.get("currency") or "HUF"}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Koshelek/1.0"
 
@@ -109,6 +136,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(200, load())
         if path == "/api/health":
             return self.send_json(200, {"ok": True})
+        if path == "/api/summary":
+            with LOCK:
+                return self.send_json(200, summary(load()))
         if path == "/":
             path = "/index.html"
         f = (PUBLIC / path.lstrip("/")).resolve()
