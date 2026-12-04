@@ -36,7 +36,7 @@ _lock = threading.Lock()
 
 SPOOL_FIELDS = ["brand", "material", "name", "color_hex", "net_weight", "spool_weight",
                 "remaining", "price", "location", "ams_slot", "notes", "archived", "bought_at", "tray_uuid",
-                "img", "link"]
+                "img", "link", "place"]
 
 DEFAULT_SETTINGS = {
     "currency": "Ft", "kwh_price": 70, "printer_watt": 150, "wear_per_hour": 100,
@@ -47,6 +47,10 @@ DEFAULT_SETTINGS = {
     "auto_deduct": True, "tg_notify": True,
     "eur_rate": 400,
     "camera_url": "http://192.168.1.101:8090",
+    # стеллажи: полки нумеруются сверху (1 = верхняя), места на полке слева направо
+    "racks": [{"id": "S1", "name": "Чёрный стеллаж", "rows": 5, "cols": 2},
+              {"id": "S2", "name": "Серый стеллаж", "rows": 4, "cols": 2}],
+    "revision_days": 30,
 }
 PRINTER_KEYS = {"printer_ip", "printer_code", "printer_serial"}
 LINK = None
@@ -78,6 +82,9 @@ def init_db():
             ts REAL, name TEXT, qty INTEGER, hours REAL, grams REAL,
             cost REAL, price REAL, items TEXT, deducted INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS revisions(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            started_at REAL, finished_at REAL, items TEXT, applied INTEGER DEFAULT 0, note TEXT DEFAULT '');
         CREATE TABLE IF NOT EXISTS shop(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT DEFAULT '', link TEXT DEFAULT '', img TEXT DEFAULT '', material TEXT DEFAULT '',
@@ -98,7 +105,8 @@ def init_db():
                     "ALTER TABLE prints ADD COLUMN source TEXT DEFAULT ''",
                     "ALTER TABLE prints ADD COLUMN note TEXT DEFAULT ''",
                     "ALTER TABLE spools ADD COLUMN img TEXT DEFAULT ''",
-                    "ALTER TABLE spools ADD COLUMN link TEXT DEFAULT ''"):
+                    "ALTER TABLE spools ADD COLUMN link TEXT DEFAULT ''",
+                    "ALTER TABLE spools ADD COLUMN place TEXT DEFAULT ''"):
             try:
                 con.execute(sql)
             except sqlite3.OperationalError:
@@ -169,6 +177,32 @@ def fetch_photo(sid, url):
     except Exception as e:  # noqa
         print(f"фото катушки #{sid}: {e}", flush=True)
         return False
+
+
+def revision_reminder():
+    """Раз в сутки: если с прошлой ревизии прошло больше N дней — напомнить в Telegram (не чаще раза в 3 дня)."""
+    while True:
+        time.sleep(3600)
+        try:
+            with _lock, db() as con:
+                st = get_settings(con)
+                days = float(st.get("revision_days") or 0)
+                if not days:
+                    continue
+                last = con.execute("SELECT MAX(finished_at) m FROM revisions").fetchone()["m"]
+                first = con.execute("SELECT MIN(created_at) m FROM spools").fetchone()["m"]
+                base = last or first
+                rem = con.execute("SELECT value FROM settings WHERE key='_rev_reminded'").fetchone()
+                reminded = float(rem["value"]) if rem else 0
+                now = time.time()
+                if not base or now - base < days * 86400 or now - reminded < 3 * 86400:
+                    continue
+                con.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('_rev_reminded', ?)", (str(now),))
+            ago = f"{int((now - last) / 86400)} дн. назад" if last else "ещё ни разу"
+            LINK._notify(f"📦 Пора сделать ревизию филамента (последняя — {ago}).\n"
+                         "Склад → Ревизия: взвесь катушки и сверь с базой.")
+        except Exception as e:  # noqa
+            print("напоминание о ревизии:", e, flush=True)
 
 
 def backfill_photos():
@@ -627,7 +661,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True, "version": "5.6 (камера)"})
+            return self.send_json({"ok": True, "version": "5.7 (полки и ревизия)"})
         if path == "/api/printer/ftp-test":
             st = get_settings(con)
             if not st.get("printer_ip") or not st.get("printer_code"):
@@ -658,6 +692,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(out)
             if method == "PUT":
                 d = clean_spool(self.body(), partial=True)
+                if d.get("place"):  # на одном месте — одна катушка: прежнюю «снимаем с полки»
+                    con.execute("UPDATE spools SET place='' WHERE place=? AND id<>?", (d["place"], sid))
                 if "img" in d and d["img"] != sp["img"]:
                     try:
                         os.remove(os.path.join(PHOTOS_DIR, f"spool_{sid}.jpg"))
@@ -829,6 +865,91 @@ class Handler(BaseHTTPRequestHandler):
                 con.execute("DELETE FROM ideas WHERE id=?", (iid,))
                 return self.send_json({"deleted": iid})
 
+        # ---------- ревизия: сверка базы с весами ----------
+        if path == "/api/revisions" and method == "GET":
+            out = []
+            for r in con.execute("SELECT * FROM revisions ORDER BY id DESC LIMIT 24"):
+                d = row(r)
+                d["items"] = json.loads(d["items"] or "[]")
+                out.append(d)
+            return self.send_json(out)
+        if path == "/api/revisions" and method == "POST":
+            cur = con.execute("SELECT id FROM revisions WHERE finished_at IS NULL").fetchone()
+            if not cur:
+                items = [{"spool_id": r["id"], "name": r["name"] or r["material"], "material": r["material"],
+                          "color_hex": r["color_hex"], "place": r["place"], "ams_slot": r["ams_slot"],
+                          "location": r["location"], "spool_weight": r["spool_weight"] or 0,
+                          "db": r["remaining"] or 0, "status": "pending"}
+                         for r in con.execute("SELECT * FROM spools WHERE archived=0")]
+                cur = con.execute("INSERT INTO revisions(started_at, items) VALUES(?,?)",
+                                  (time.time(), json.dumps(items, ensure_ascii=False)))
+                rid = cur.lastrowid
+            else:
+                rid = cur["id"]
+            r = con.execute("SELECT * FROM revisions WHERE id=?", (rid,)).fetchone()
+            d = row(r)
+            d["items"] = json.loads(d["items"])
+            return self.send_json(d)
+        rv = re.fullmatch(r"/api/revisions/(\d+)(/item|/finish)?", path)
+        if rv:
+            rid = int(rv.group(1))
+            r = con.execute("SELECT * FROM revisions WHERE id=?", (rid,)).fetchone()
+            if not r:
+                raise KeyError("ревизия не найдена")
+            items = json.loads(r["items"] or "[]")
+            if method == "DELETE" and not rv.group(2):
+                if r["finished_at"]:
+                    raise ValueError("завершённую ревизию удалить нельзя")
+                con.execute("DELETE FROM revisions WHERE id=?", (rid,))
+                return self.send_json({"deleted": rid})
+            if r["finished_at"]:
+                raise ValueError("ревизия уже завершена")
+            if rv.group(2) == "/item" and method == "PUT":
+                b = self.body()
+                it = next((i for i in items if i["spool_id"] == int(b.get("spool_id", 0))), None)
+                if not it:
+                    raise KeyError("катушки нет в этой ревизии")
+                if b.get("missing"):
+                    it.update(status="missing", gross=None, fact=None, diff=None)
+                elif b.get("same"):
+                    it.update(status="ok", gross=None, fact=it["db"], diff=0)
+                elif b.get("reset"):
+                    it.update(status="pending", gross=None, fact=None, diff=None)
+                else:
+                    gross = float(b.get("gross"))
+                    fact = max(0.0, gross - float(it.get("spool_weight") or 0))
+                    diff = fact - float(it["db"])
+                    it.update(gross=gross, fact=fact, diff=diff, status="ok" if abs(diff) <= 15 else "diff")
+                if "place" in b:
+                    it["found_place"] = str(b.get("place") or "")[:40]
+                con.execute("UPDATE revisions SET items=? WHERE id=?", (json.dumps(items, ensure_ascii=False), rid))
+                return self.send_json(it)
+            if rv.group(2) == "/finish" and method == "POST":
+                b = self.body()
+                applied = 0
+                if b.get("apply", True):
+                    for it in items:
+                        sp = con.execute("SELECT * FROM spools WHERE id=?", (it["spool_id"],)).fetchone()
+                        if not sp:
+                            continue
+                        if it.get("fact") is not None and abs(it.get("diff") or 0) > 0.5:
+                            # остаток мог измениться за время ревизии (печать) — считаем от текущего значения
+                            delta = float(sp["remaining"] or 0) - float(it["fact"])
+                            con.execute("UPDATE spools SET remaining=?, updated_at=? WHERE id=?",
+                                        (it["fact"], time.time(), sp["id"]))
+                            con.execute("INSERT INTO usage(spool_id, ts, grams, reason) VALUES(?,?,?,?)",
+                                        (sp["id"], time.time(), delta, f"ревизия: {it['gross']:.0f} г брутто"))
+                            applied += 1
+                        if it.get("found_place") is not None and it["found_place"] != sp["place"]:
+                            if it["found_place"]:
+                                con.execute("UPDATE spools SET place='' WHERE place=? AND id<>?", (it["found_place"], sp["id"]))
+                            con.execute("UPDATE spools SET place=? WHERE id=?", (it["found_place"], sp["id"]))
+                        if it["status"] == "missing" and b.get("archive_missing"):
+                            con.execute("UPDATE spools SET archived=1, ams_slot='', place='' WHERE id=?", (sp["id"],))
+                con.execute("UPDATE revisions SET finished_at=?, applied=?, items=? WHERE id=?",
+                            (time.time(), applied, json.dumps(items, ensure_ascii=False), rid))
+                return self.send_json({"ok": True, "applied": applied})
+
         if path == "/api/settings" and method == "GET":
             return self.send_json(get_settings(con))
 
@@ -874,6 +995,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     init_db()
     threading.Thread(target=backfill_photos, daemon=True).start()
+    threading.Thread(target=revision_reminder, daemon=True).start()
     LINK = printer.PrinterLink(db, _lock, get_settings, use_grams)
     LINK.start()
     print(f"TOFA3D Filament: http://0.0.0.0:{PORT}  (база {DB_PATH})", flush=True)
