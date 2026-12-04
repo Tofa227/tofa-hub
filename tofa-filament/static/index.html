@@ -123,6 +123,7 @@ nav button{position:relative}
   #calc.on>.card{margin-bottom:0}
   #calc.on>:not(.card){grid-column:1/-1}
 }
+.plate.total{border:1px solid rgba(61,155,255,.35);background:rgba(61,155,255,.08);border-radius:12px;padding:10px 12px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -647,6 +648,9 @@ function renderModels(){
           <div class="row small" style="justify-content:space-between"><span class="muted">себест. ${money(e.cost)}</span><b style="color:var(--accent)">цена ≈ ${money(e.price)}</b></div>
           ${miss.length?`<div class="small" style="color:var(--warn)">нет на складе: ${miss.map(f=>esc(f.type)).join(", ")}</div>`:""}
           <button class="btn ghost sm" style="margin-top:6px" data-calc="${m.id}:${p.index}">→ в калькулятор</button></div>`;}).join("")}
+        ${m.plates.length>1?(()=>{const es=m.plates.map(estimate),sum=k=>es.reduce((a,e)=>a+e[k],0);
+          return `<div class="plate total"><div class="row small" style="justify-content:space-between"><b>Вся модель · ${m.plates.length} пл.</b><span>${hm(m.plates.reduce((a,p)=>a+p.seconds,0))} · ${fmt(m.plates.reduce((a,p)=>a+p.grams,0),1)} г</span></div>
+          <div class="row" style="justify-content:space-between;margin-top:4px"><span class="muted small">себест. ${money(sum("cost"))}</span><b style="color:var(--accent);font-size:1.1em">итого ≈ ${money(sum("price"))}</b></div></div>`;})():""}
         <div class="row" style="margin-top:10px">
           <button class="btn sm" data-send="${m.id}">На принтер</button>
           <button class="btn ghost sm" data-edit="${m.id}">Изменить</button>
