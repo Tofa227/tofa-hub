@@ -392,6 +392,15 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
         <div><label>Адрес приложения для QR (пусто = текущий)</label><input data-s="public_url" placeholder="http://192.168.1.101:7913"></div>
       </div>
       <p class="muted small">QR на наклейке открывает карточку катушки. Если хочешь сканировать вне дома через Tailscale, впиши его адрес.</p>
+      <h3>Все наклейки одним файлом Word (для Zebra)</h3>
+      <div class="grid g2">
+        <div><label>Размер</label><select id="zSize"><option value="50x25">50 × 25 мм</option><option value="50x30">50 × 30 мм</option><option value="40x30">40 × 30 мм</option><option value="57x30">57 × 30 мм</option></select></div>
+        <div><label>Качество (точек принтера)</label><select id="zDpi"><option value="300">300 dpi</option><option value="203">203 dpi</option><option value="600">600 dpi</option></select></div>
+      </div>
+      <label class="row" style="margin-top:10px;gap:8px;color:var(--text)"><input type="checkbox" id="zSp" checked style="width:auto"> Катушки на складе (без архива)</label>
+      <label class="row" style="margin-top:6px;gap:8px;color:var(--text)"><input type="checkbox" id="zSh" checked style="width:auto"> Полки стеллажей</label>
+      <div class="row" style="margin-top:10px"><button class="btn" id="zMake">Скачать .docx</button><span class="muted small" id="zNote"></span></div>
+      <p class="muted small" style="margin-bottom:0">Одна наклейка — одна страница нужного размера. Открой файл в Word на работе → Печать → принтер Zebra → «Все страницы». В настройках драйвера Zebra размер бумаги должен совпадать с размером наклеек.</p>
     </div>
     <div class="card">
       <h2>Принтер Bambu Lab (только чтение)</h2>
@@ -960,6 +969,70 @@ function drawLabel(s){
   let y=pad; x.textBaseline="top";
   for(const [t,sz,w] of lines){ if(!t) continue; const fs=fit(t,Math.round(sz),w); x.fillText(t,tx,y); y+=fs*1.18; }
 }
+
+/* ===================== наклейки для Zebra: все сразу в один .docx ===================== */
+// Наклейка рисуется картинкой (чёрно-белой, под точки принтера) — Word ничего не сдвинет и не заменит шрифт.
+function paintLabel(c,wmm,hmm,dpmm,qrText,lines){
+  const W=Math.round(wmm*dpmm),H=Math.round(hmm*dpmm);c.width=W;c.height=H;
+  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";
+  const qr=qrcode(0,"M");qr.addData(qrText);qr.make();
+  const n=qr.getModuleCount(),pad=Math.round(dpmm*1.5),cell=Math.floor((H-2*pad)/n),qw=cell*n,qy=Math.round((H-qw)/2);
+  for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(qr.isDark(r,col))x.fillRect(pad+col*cell,qy+r*cell,cell,cell);
+  const tx=pad+qw+Math.round(dpmm*1.8),tw=W-tx-pad;x.textBaseline="top";
+  const fit=(t,sz,w)=>{sz=Math.round(sz)+1;do{sz--;x.font=`${w} ${sz}px Arial, Helvetica, sans-serif`;}while(x.measureText(t).width>tw&&sz>6);return sz;};
+  const used=lines.filter(l=>l[0]);const total=used.reduce((a,l)=>a+l[1]*H*1.15,0);
+  let y=Math.max(pad,Math.round((H-total)/2));
+  for(const [t,frac,w] of used){const fs=fit(t,frac*H,w);x.fillText(t,tx,y);y+=fs*1.15;}
+}
+function crc32(u){let c,t=crc32.t;if(!t){t=crc32.t=new Uint32Array(256);for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}}
+  c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=t[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){ // простой ZIP без сжатия — docx это ZIP с XML
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  const u16=v=>[v&255,(v>>8)&255],u32=v=>[v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255];
+  for(const [name,data0] of files){const data=typeof data0==="string"?enc.encode(data0):data0,nm=enc.encode(name),crc=crc32(data);
+    const head=[...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)];
+    parts.push(new Uint8Array(head),nm,data);
+    cd.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=head.length+nm.length+data.length;}
+  const cdLen=cd.reduce((a,b)=>a+b.length,0);
+  return new Blob([...parts,...cd,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cdLen),...u32(off),...u16(0)])],
+    {type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+async function labelsDocx(labels,wmm,hmm,dpi){
+  const dpmm=dpi/25.4,tw=mm=>Math.round(mm*56.6929),emu=mm=>Math.round(mm*36000),m=0.5;
+  const files=[],rels=[],paras=[];
+  for(let i=0;i<labels.length;i++){
+    const c=document.createElement("canvas");paintLabel(c,wmm,hmm,dpmm,labels[i].qr,labels[i].lines);
+    const png=new Uint8Array(await (await new Promise(r=>c.toBlob(r,"image/png"))).arrayBuffer());
+    files.push([`word/media/l${i+1}.png`,png]);
+    rels.push(`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/l${i+1}.png"/>`);
+    const cx=emu(wmm-2*m-0.5),cy=emu(hmm-2*m-0.5);
+    paras.push(`<w:p><w:pPr>${i?'<w:pageBreakBefore/>':''}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${i+1}" name="label${i+1}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${i+1}" name="l${i+1}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId${i+1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
+  }
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${paras.join("")}<w:sectPr><w:pgSz w:w="${tw(wmm)}" w:h="${tw(hmm)}"/><w:pgMar w:top="${tw(m)}" w:right="${tw(m)}" w:bottom="0" w:left="${tw(m)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  return zipStore([
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/document.xml",doc],
+    ["word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.join("")}</Relationships>`],
+    ...files]);
+}
+$("zMake").onclick=async()=>{
+  const [wmm,hmm]=$("zSize").value.split("x").map(Number),dpi=+$("zDpi").value;
+  const base=(S.public_url||location.origin+location.pathname).replace(/\/$/,"");
+  const L=[];
+  if($("zSp").checked)spools.filter(s=>!s.archived).sort((a,b)=>a.id-b.id).forEach(s=>L.push({qr:`${base}/#spool/${s.id}`,lines:[
+    [s.material,0.22,"bold"],[s.name||"",0.15,"normal"],[s.brand||"",0.12,"normal"],[`#${s.id} · ${fmt(s.net_weight)} г`,0.15,"bold"]]}));
+  if($("zSh").checked)racks().forEach(r=>shelvesOf(r).forEach((sh,i)=>L.push({qr:`${base}/#place/${r.id}/${i+1}`,lines:[
+    ["ПОЛКА "+(i+1),0.3,"bold"],[r.name,0.15,"normal"],[sh.cols+" "+(sh.cols===1?"место":sh.cols<5?"места":"мест"),0.12,"normal"]]})));
+  if(!L.length)return toast("Нечего печатать");
+  const b=$("zMake");b.disabled=true;$("zNote").textContent=`Готовлю ${L.length} наклеек…`;
+  try{const blob=await labelsDocx(L,wmm,hmm,dpi);const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download=`TOFA3D-naklejki-${wmm}x${hmm}.docx`;document.body.appendChild(a);a.click();a.remove();
+    $("zNote").textContent=`Готово: ${L.length} наклеек`;}
+  catch(e){toast("Ошибка: "+e.message);$("zNote").textContent="";}
+  b.disabled=false;
+};
 
 /* ===================== калькулятор ===================== */
 let rows=[{spool:"",g:0}];
