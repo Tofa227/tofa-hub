@@ -27,13 +27,16 @@ STATIC_DIR = os.environ.get("STATIC_DIR", os.path.join(os.path.dirname(os.path.a
 PORT = int(os.environ.get("PORT", "8080"))
 DB_PATH = os.path.join(DATA_DIR, "filament.db")
 MODELS_DIR = os.path.join(DATA_DIR, "models")
+PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
+MAX_PHOTO = 8 * 1024 * 1024
 MAX_UPLOAD = 300 * 1024 * 1024
 
 os.makedirs(MODELS_DIR, exist_ok=True)
 _lock = threading.Lock()
 
 SPOOL_FIELDS = ["brand", "material", "name", "color_hex", "net_weight", "spool_weight",
-                "remaining", "price", "location", "ams_slot", "notes", "archived", "bought_at", "tray_uuid"]
+                "remaining", "price", "location", "ams_slot", "notes", "archived", "bought_at", "tray_uuid",
+                "img", "link"]
 
 DEFAULT_SETTINGS = {
     "currency": "Ft", "kwh_price": 70, "printer_watt": 150, "wear_per_hour": 100,
@@ -92,7 +95,9 @@ def init_db():
         """)
         for sql in ("ALTER TABLE spools ADD COLUMN tray_uuid TEXT DEFAULT ''",
                     "ALTER TABLE prints ADD COLUMN source TEXT DEFAULT ''",
-                    "ALTER TABLE prints ADD COLUMN note TEXT DEFAULT ''"):
+                    "ALTER TABLE prints ADD COLUMN note TEXT DEFAULT ''",
+                    "ALTER TABLE spools ADD COLUMN img TEXT DEFAULT ''",
+                    "ALTER TABLE spools ADD COLUMN link TEXT DEFAULT ''"):
             try:
                 con.execute(sql)
             except sqlite3.OperationalError:
@@ -144,6 +149,43 @@ def http_get(url, accept="text/html,*/*"):
     req = Request(url, headers={"User-Agent": UA, "Accept": accept, "Accept-Language": "hu,en;q=0.8,ru;q=0.6"})
     with urlopen(req, timeout=15) as r:
         return r.read(2_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace"), r.geturl()
+
+
+def fetch_photo(sid, url):
+    """Скачать фото катушки к себе: ссылки магазинов со временем умирают или не дают картинку чужим сайтам."""
+    try:
+        req = Request(url, headers={"User-Agent": UA, "Accept": "image/*,*/*", "Referer": url})
+        with urlopen(req, timeout=15) as r:
+            if not (r.headers.get_content_type() or "").startswith("image/"):
+                return False
+            data = r.read(MAX_PHOTO + 1)
+        if len(data) > MAX_PHOTO:
+            return False
+        os.makedirs(PHOTOS_DIR, exist_ok=True)
+        with open(os.path.join(PHOTOS_DIR, f"spool_{sid}.jpg"), "wb") as f:
+            f.write(data)
+        return True
+    except Exception as e:  # noqa
+        print(f"фото катушки #{sid}: {e}", flush=True)
+        return False
+
+
+def backfill_photos():
+    """Один раз: катушкам, пришедшим из «Покупок» раньше (ссылка лежит в заметках), найти фото по ссылке."""
+    with _lock, db() as con:
+        rows = con.execute("SELECT id, notes FROM spools WHERE img='' AND link='' AND notes LIKE 'http%'").fetchall()
+    for r in rows:
+        url = r["notes"].strip()
+        if " " in url or "\n" in url:
+            continue
+        try:
+            img = link_meta(url).get("image") or ""
+        except Exception:  # noqa
+            img = ""
+        with _lock, db() as con:
+            con.execute("UPDATE spools SET link=?, img=?, notes='' WHERE id=?", (url, img, r["id"]))
+        if img:
+            fetch_photo(r["id"], img)
 
 
 def parse_meta(html, base):
@@ -414,6 +456,9 @@ class Handler(BaseHTTPRequestHandler):
             if mm and (method == "POST" and not mm.group(1) or (mm.group(2) or "").startswith(("/file", "/thumb"))
                        or mm.group(2) == "/send"):
                 return self.models_io(method, mm)
+            pm = re.fullmatch(r"/api/spools/(\d+)/photo", path)
+            if pm:
+                return self.spool_photo(method, int(pm.group(1)))
             if path == "/api/link-meta" and method == "GET":
                 return self.send_json(link_meta(parse_qs(urlparse(self.path).query).get("url", [""])[0]))
             if path == "/api/summary" and method == "GET":
@@ -431,6 +476,38 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(f"неверные данные: {e}")
         except Exception as e:  # noqa
             return self.err(f"ошибка сервера: {e}", 500)
+
+    # ---------- фото катушки: своё (загружено) или скачанное по ссылке, хранится у нас ----------
+    def spool_photo(self, method, sid):
+        full = os.path.join(PHOTOS_DIR, f"spool_{sid}.jpg")
+        with _lock, db() as con:
+            sp = con.execute("SELECT img FROM spools WHERE id=?", (sid,)).fetchone()
+        if not sp:
+            raise KeyError(f"катушка #{sid} не найдена")
+        if method == "GET":
+            if not os.path.isfile(full) and sp["img"].startswith("http"):
+                fetch_photo(sid, sp["img"])
+            if not os.path.isfile(full):
+                raise KeyError("фото нет")
+            return self.send_file(full, "image/jpeg")
+        if method == "POST":  # тело — сама картинка (браузер уже уменьшил её до ~800px)
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n or n > MAX_PHOTO:
+                raise ValueError("пустой или слишком большой файл")
+            data = self.rfile.read(n)
+            os.makedirs(PHOTOS_DIR, exist_ok=True)
+            with open(full, "wb") as f:
+                f.write(data)
+            img = "upload:" + str(int(time.time()))
+        elif method == "DELETE":
+            if os.path.isfile(full):
+                os.remove(full)
+            img = ""
+        else:
+            raise KeyError("not found")
+        with _lock, db() as con:
+            con.execute("UPDATE spools SET img=?, updated_at=? WHERE id=?", (img, time.time(), sid))
+        return self.send_json({"ok": True, "img": img})
 
     # ---------- модели: загрузка / файлы / отправка (без глобальной блокировки) ----------
     def models_io(self, method, mm):
@@ -515,7 +592,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True, "version": "5.4 (FTPS 426-ok)"})
+            return self.send_json({"ok": True, "version": "5.5 (фото катушек)"})
         if path == "/api/printer/ftp-test":
             st = get_settings(con)
             if not st.get("printer_ip") or not st.get("printer_code"):
@@ -546,12 +623,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(out)
             if method == "PUT":
                 d = clean_spool(self.body(), partial=True)
+                if "img" in d and d["img"] != sp["img"]:
+                    try:
+                        os.remove(os.path.join(PHOTOS_DIR, f"spool_{sid}.jpg"))
+                    except OSError:
+                        pass
                 if d:
                     d["updated_at"] = time.time()
                     con.execute(f"UPDATE spools SET {','.join(k + '=?' for k in d)} WHERE id=?",
                                 list(d.values()) + [sid])
                 return self.send_json(row(con.execute("SELECT * FROM spools WHERE id=?", (sid,)).fetchone()))
             if method == "DELETE":
+                try:
+                    os.remove(os.path.join(PHOTOS_DIR, f"spool_{sid}.jpg"))
+                except OSError:
+                    pass
                 con.execute("DELETE FROM spools WHERE id=?", (sid,))
                 con.execute("DELETE FROM usage WHERE spool_id=?", (sid,))
                 return self.send_json({"deleted": sid})
@@ -666,10 +752,11 @@ class Handler(BaseHTTPRequestHandler):
                 net = round((it["kg"] or 1) * 1000)
                 for _ in range(max(1, it["qty"] or 1)):
                     cur = con.execute(
-                        "INSERT INTO spools(brand,material,name,color_hex,net_weight,remaining,price,notes,bought_at,created_at,updated_at)"
-                        " VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                        "INSERT INTO spools(brand,material,name,color_hex,net_weight,remaining,price,link,img,bought_at,created_at,updated_at)"
+                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                         (it["brand"] or "", it["material"] or "PLA", it["name"], it["color_hex"] or "#888888", net, net,
-                         it["price"] or st.get("default_price"), it["link"] or "", time.strftime("%Y-%m-%d"), time.time(), time.time()))
+                         it["price"] or st.get("default_price"), it["link"] or "", it["img"] or "",
+                         time.strftime("%Y-%m-%d"), time.time(), time.time()))
                     made.append(cur.lastrowid)
             con.execute("DELETE FROM shop WHERE done=1")
             return self.send_json({"spools": made})
@@ -751,6 +838,7 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     init_db()
+    threading.Thread(target=backfill_photos, daemon=True).start()
     LINK = printer.PrinterLink(db, _lock, get_settings, use_grams)
     LINK.start()
     print(f"TOFA3D Filament: http://0.0.0.0:{PORT}  (база {DB_PATH})", flush=True)
