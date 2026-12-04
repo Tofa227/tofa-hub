@@ -264,7 +264,7 @@ td{padding:8px 10px;border-top:1px solid var(--line);text-align:right;white-spac
       <button type="button" id="m-wipe-btn" class="danger"><svg class="i"><use href="#i-trash"/></svg><div><b>Стереть всё</b><span>Удалить все данные и начать заново</span></div><svg class="i chev"><use href="#i-chev"/></svg></button>
     </div>
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
-    <input type="file" id="importFile" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" hidden>
+    <input type="file" id="importFile" accept=".csv,.xlsx,text/csv,text/comma-separated-values,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
     <p class="note" id="where"></p>
   </section>
 
@@ -672,14 +672,16 @@ function syncDoneOp(sec,r){
    с пометкой src (банк). Переводы между своими счетами помечаются skip и не учитываются. */
 const FRULES=[
   ["Доставка еды","foodora,wolt,bolt food,netpincer"],
+  ["Прочее","округление трат"],
+  ["Техника","alza,media markt,mediamarkt,euronics,extreme digital"],
   ["Продукты","lidl,spar,tesco,aldi,penny,auchan,coop,cba,real,prima,metro,interspar"],
-  ["Кафе и снеки","hell energy,costa,starbucks,mcdonald,mcdonalds,kfc,burger king,subway"],
+  ["Кафе и снеки","palotay automatic,hell energy,costa,starbucks,mcdonald,mcdonalds,kfc,burger king,subway"],
   ["Топливо","mol,omv,shell,orlen,lukoil"],
   ["Транспорт","mav,volan,bkk,mvk,flixbus,bolt,uber,mav start"],
-  ["ИИ и софт","cursor,openai,chatgpt,anthropic,claude,github,midjourney"],
+  ["ИИ и софт","cursor,openai,chatgpt,anthropic,claude,github,midjourney,vercel,cloudflare,base44,lovable,microsoft store"],
   ["3D печать","meshy,bambu,bambu lab,prusa,makerworld,printables,filament"],
-  ["Подписки и игры","steam,google play,megogo,netflix,spotify,youtube,playstation,xbox,epic games,hbo,disney"],
-  ["Интернет и связь","hajduk bela,telekom,yettel,vodafone,digi,one hungary,upc"],
+  ["Подписки и игры","patreon,steam,google play,megogo,netflix,spotify,youtube,playstation,xbox,epic games,hbo,disney"],
+  ["Интернет и связь","hajduk bela,bela hajdu,telekom,yettel,vodafone,digi,one hungary,upc"],
   ["Жильё и счета","eon,e on,mvm,nkm,fotav,vizmu,kozos koltseg"],
   ["Здоровье","vitafamily,gyogyszertar,patika,benu,pharma"],
   ["Табак и вейпы","dohanybolt,nemzeti dohanybolt,clenai,ou clenai,vape,vapeshop"],
@@ -740,21 +742,59 @@ const PARSERS=[{
 function hashId(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)}
 function rateOf(c){return c===S.currency?1:n(S.rates[c])}
 function bankAmount(op){const r=rateOf(op.oc);op.norate=!r;return r?Math.abs((op.oa-op.of*Math.sign(op.oa||1))*r):0}
-function importFile(file){
-  if(/\.xlsx?$/i.test(file.name))return infoSheet("Нужен CSV",`<p class="note" style="font-size:14px">Excel-файлы банков часто «битые». Выгрузи выписку в формате <b>CSV</b>:<br><br>Revolut → счёт → … → Выписка → <b>Excel → CSV</b>.</p>`);
-  const fr=new FileReader();
-  fr.onload=()=>{
-    const buf=fr.result;let rows=null,P=null;
-    for(const enc of ["utf-8","windows-1250","windows-1251"]){
-      let text;try{text=new TextDecoder(enc,{fatal:enc==="utf-8"}).decode(buf)}catch(e){continue}
-      const rr=parseCSV(text),h=(rr[0]||[]).map(x=>x.trim());
-      const p=PARSERS.find(p=>p.test(h));if(p){rows=rr;P=p;break}
-    }
-    if(!P)return infoSheet("Это не похоже на выписку",`<p class="note" style="font-size:14px">Файл «${esc(file.name)}» не узнан. Нужна выписка <b>Revolut в формате CSV</b> (имя вида <i>account-statement_….csv</i>). Выписки UniCredit добавим, как только будет пример файла.</p>`);
-    importList(P,P.parse(rows));
-  };
-  fr.onerror=()=>infoSheet("Ошибка","Не удалось прочитать файл.");
-  fr.readAsArrayBuffer(file);
+/* Revolut иногда отдаёт «CSV», который на самом деле Excel (xlsx), а текст бывает дважды перекодирован
+   (кракозябры вида «РўРёРї» вместо «Тип») и целые строки — в кавычках. Всё это чиним здесь. */
+const CP1251=(()=>{const d=new TextDecoder("windows-1251"),m=new Map();for(let b=0;b<256;b++)m.set(d.decode(new Uint8Array([b])),b);return m})();
+const looksMojibake=s=>/[РС][Ѐ-џ -¿‐-›Ґґ]/.test(s);
+function unmojibake(s){
+  const out=new Uint8Array(s.length*1);let i=0;
+  for(const ch of s){const b=CP1251.get(ch);if(b===undefined)return s;out[i++]=b}
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(out.subarray(0,i))}catch(e){return s}
+}
+function normRows(rows){
+  // кракозябры определяем по началу файла и чиним весь файл целиком
+  const bad=looksMojibake(rows.slice(0,3).map(r=>r.join(",")).join("\n"));
+  rows=rows.map(r=>r.map(c=>bad?unmojibake(String(c??"")):String(c??"")));
+  // строка целиком в одной ячейке («Тип,Продукт,…») — разбираем её как CSV
+  return rows.flatMap(r=>{const f=r.filter(c=>c!=="");return f.length===1&&f[0].includes(",")?parseCSV(f[0]):[r]});
+}
+async function zipEntry(buf,name){
+  const dv=new DataView(buf);let e=buf.byteLength-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)return null;
+  let p=dv.getUint32(e+16,true);const cnt=dv.getUint16(e+10,true);
+  for(let i=0;i<cnt;i++){
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const fname=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));p+=46+nl+xl+cl;
+    if(fname!==name)continue;
+    const data=new Uint8Array(buf,off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true),csize);
+    if(method===0)return new TextDecoder().decode(data);
+    return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  }
+  return null;
+}
+async function xlsxRows(buf){
+  const xml=s=>new DOMParser().parseFromString(s,"application/xml");
+  const ssTxt=await zipEntry(buf,"xl/sharedStrings.xml"),shTxt=await zipEntry(buf,"xl/worksheets/sheet1.xml");if(!shTxt)return null;
+  const ss=ssTxt?[...xml(ssTxt).getElementsByTagName("si")].map(si=>[...si.getElementsByTagName("t")].map(t=>t.textContent).join("")):[];
+  const col=r=>{let n=0;for(const ch of r.replace(/\d+/g,""))n=n*26+ch.charCodeAt(0)-64;return n-1};
+  return [...xml(shTxt).getElementsByTagName("row")].map(row=>{const out=[];
+    for(const c of row.getElementsByTagName("c")){const t=c.getAttribute("t"),v=c.getElementsByTagName("v")[0]?.textContent??"";
+      out[col(c.getAttribute("r")||"A")]=t==="s"?ss[+v]??"":t==="inlineStr"?[...c.getElementsByTagName("t")].map(x=>x.textContent).join(""):v}
+    return Array.from(out,x=>x??"")});
+}
+async function importFile(file){
+  let buf;try{buf=await file.arrayBuffer()}catch(e){return infoSheet("Ошибка","Не удалось прочитать файл.")}
+  const u8=new Uint8Array(buf),cands=[];
+  try{
+    if(u8[0]===0x50&&u8[1]===0x4b){const r=await xlsxRows(buf);if(r)cands.push(r)}
+    else for(const enc of ["utf-8","windows-1250","windows-1251"]){
+      try{cands.push(parseCSV(new TextDecoder(enc,{fatal:enc==="utf-8"}).decode(buf)))}catch(e){}}
+  }catch(e){}
+  for(const raw of cands){
+    const rows=normRows(raw),h=(rows[0]||[]).map(x=>x.trim()),P=PARSERS.find(p=>p.test(h));
+    if(P)return importList(P,P.parse(rows));
+  }
+  infoSheet("Это не похоже на выписку",`<p class="note" style="font-size:14px">Файл «${esc(file.name)}» не узнан. Нужна выписка <b>Revolut</b> (CSV или Excel, имя вида <i>account-statement_….csv</i>). Выписки UniCredit добавим, как только будет пример файла.</p>`);
 }
 function importList(P,list){
   const byBid=new Map(S.ops.filter(o=>o.bid).map(o=>[o.bid,o])),seen={};let add=0,same=0,gone=0;
