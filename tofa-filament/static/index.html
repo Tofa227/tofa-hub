@@ -89,6 +89,7 @@ canvas.label{background:#fff;border-radius:6px;max-width:100%;image-rendering:pi
 #bPreview{max-width:120px;border-radius:10px;display:none;margin-top:8px}
 /* вкладки внутри раздела (Катушки/Покупки, Калькулятор/История) и кнопка настроек */
 [hidden]{display:none!important}
+.secret{-webkit-text-security:disc;text-security:disc}.secret:focus{-webkit-text-security:none;text-security:none}
 .subtabs{display:flex;gap:4px;padding:4px;margin-bottom:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);max-width:460px}
 .subtabs button{flex:1;padding:9px 10px;border:0;border-radius:11px;background:none;color:var(--muted);font:inherit;font-weight:500;cursor:pointer}
 .subtabs button.on{background:linear-gradient(180deg,#15365f,#0f2747);color:var(--accent2);box-shadow:inset 0 -2px 0 var(--accent)}
@@ -350,7 +351,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
       <div class="grid g2">
         <div><label>Камера (адрес ustreamer, пусто = нет камеры)</label><input data-s="camera_url" placeholder="http://192.168.1.101:8090"></div>
         <div><label>IP принтера</label><input data-s="printer_ip" placeholder="192.168.1.10"></div>
-        <div><label>Код доступа</label><input data-s="printer_code" type="password" autocomplete="off"></div>
+        <div><label>Код доступа</label><input data-s="printer_code" type="text" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore></div>
         <div><label>Серийный номер (пусто = определить сам)</label><input data-s="printer_serial"></div>
       </div>
       <label class="row" style="margin-top:12px;gap:8px;color:var(--text)"><input type="checkbox" data-s="auto_deduct" style="width:auto"> Списывать филамент автоматически после печати</label>
