@@ -121,8 +121,15 @@ def cached(key, ttl, fn):
     return val
 
 
-def fetch(url, timeout=5, limit=500_000):
-    req = urllib.request.Request(url, headers={"User-Agent": "TOFA-Home/1.0", "Accept": "application/json,*/*"})
+def fetch(url, timeout=5, limit=500_000, auth=None):
+    h = {"User-Agent": "TOFA-Home/1.0", "Accept": "application/json,*/*"}
+    a = auth or {}
+    if a.get("user") or a.get("pass"):  # логин/пароль (AdGuard) или пустой логин + API-ключ (Uptime Kuma)
+        import base64
+        h["Authorization"] = "Basic " + base64.b64encode(f"{a.get('user', '')}:{a.get('pass', '')}".encode()).decode()
+    if a.get("key"):  # заголовок с API-ключом (Immich)
+        h[a.get("header") or "x-api-key"] = a["key"]
+    req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout, context=NOSSL) as r:
         return r.status, r.read(limit)
 
@@ -152,10 +159,101 @@ def statuses():
     return {k: f.result() for k, f in futs.items()}
 
 
+# ---------- источники данных для виджетов ----------
+def jget(url, auth=None):
+    return json.loads(fetch(url, auth=auth)[1].decode("utf-8", "replace"))
+
+
+def src_adguard(base, auth):
+    st = jget(base + "/control/stats", auth)
+    q, b = st.get("num_dns_queries") or 0, st.get("num_blocked_filtering") or 0
+    out = {"queries": q, "blocked": b, "blocked_pct": round(100 * b / q, 1) if q else 0,
+           "avg_ms": round((st.get("avg_processing_time") or 0) * 1000, 1)}
+    try:
+        out["protection"] = "вкл" if jget(base + "/control/status", auth).get("protection_enabled") else "выкл"
+    except Exception:
+        pass
+    return out
+
+
+def src_kuma(base, auth):
+    text = fetch(base + "/metrics", auth=auth, limit=2_000_000)[1].decode("utf-8", "replace")
+    st, rt = {}, []
+    for line in text.splitlines():
+        m = re.match(r'monitor_status\{.*?monitor_name="([^"]*)".*?\}\s+([\d.]+)', line)
+        if m:
+            st[m.group(1)] = float(m.group(2))
+        m = re.match(r'monitor_response_time\{.*?\}\s+([\d.]+)', line)
+        if m and float(m.group(1)) > 0:
+            rt.append(float(m.group(1)))
+    up = sum(1 for v in st.values() if v == 1)
+    down = [k for k, v in st.items() if v == 0]
+    return {"up": up, "down": len(down), "total": len(st), "down_names": ", ".join(down) or "—",
+            "ms": round(sum(rt) / len(rt)) if rt else 0}
+
+
+def src_immich(base, auth):
+    st = jget(base + "/api/server/statistics", auth)
+    return {"photos": st.get("photos") or 0, "videos": st.get("videos") or 0,
+            "usage_gb": round((st.get("usage") or 0) / 1e9, 1), "users": len(st.get("usageByUser") or [])}
+
+
+SOURCES = {"adguard": src_adguard, "kuma": src_kuma, "immich": src_immich}
+
+
+def widget_data(t, w=None):
+    w = w or t.get("widget") or {}
+    typ = w.get("type") or "json"
+    try:
+        if typ == "system":
+            return {"data": system()}
+        base = (w.get("url") or t.get("url") or "").rstrip("/")
+        if not base.startswith("http"):
+            return {"error": "нет адреса"}
+        if typ in SOURCES:
+            return {"data": SOURCES[typ](base, w.get("auth"))}
+        return {"data": jget(base, w.get("auth"))}
+    except urllib.error.HTTPError as e:
+        return {"error": "нет доступа — проверь ключ или пароль" if e.code in (401, 403) else f"ошибка {e.code}"}
+    except Exception as e:
+        return {"error": str(getattr(e, "reason", e))[:120]}
+
+
+def has_widget(t):
+    w = t.get("widget") or {}
+    return bool(w.get("fields")) and (w.get("type") in ("system", *SOURCES) or bool(w.get("url")))
+
+
 def widgets():
-    tiles = [t for t in all_tiles(load_cfg()) if (t.get("widget") or {}).get("url")]
-    futs = {t["id"]: POOL.submit(cached, "w:" + t["widget"]["url"], 20, lambda u=t["widget"]["url"]: get_json(u)) for t in tiles}
+    tiles = [t for t in all_tiles(load_cfg()) if has_widget(t)]
+    futs = {t["id"]: POOL.submit(cached, "w:" + t["id"] + json.dumps(t["widget"], sort_keys=True), 20,
+                                 lambda t=t: widget_data(t)) for t in tiles}
     return {k: f.result() for k, f in futs.items()}
+
+
+# ---------- пароли и ключи виджетов не уходят в браузер ----------
+SECRET = ("pass", "key")
+KEEP = "__keep__"
+
+
+def public_cfg(c):
+    c = copy.deepcopy(c)
+    for t in all_tiles(c):
+        a = (t.get("widget") or {}).get("auth") or {}
+        for k in SECRET:
+            if a.get(k):
+                a[k] = KEEP
+    return c
+
+
+def restore_secrets(new, old):
+    olds = {t["id"]: (t.get("widget") or {}).get("auth") or {} for t in all_tiles(old)}
+    for t in all_tiles(new):
+        a = (t.get("widget") or {}).get("auth") or {}
+        for k in SECRET:
+            if a.get(k) == KEEP:
+                a[k] = olds.get(t["id"], {}).get(k, "")
+    return new
 
 
 # ---------- иконки прямо с сайта сервиса ----------
@@ -327,7 +425,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if p == "/api/config":
                 with LOCK:
-                    return self.send(200, load_cfg())
+                    return self.send(200, public_cfg(load_cfg()))
             if p == "/api/default":
                 return self.send(200, DEFAULT)
             if p == "/api/status":
@@ -382,6 +480,16 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == "/api/probe":  # проверка виджета из редактора, ещё до сохранения
+            try:
+                b = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                t, w = b.get("tile") or {}, b.get("widget") or {}
+                with LOCK:
+                    old = load_cfg()
+                restore_secrets({"groups": [{"tiles": [{**t, "widget": w}]}]}, old)
+                return self.send(200, widget_data(t, w))
+            except Exception as e:
+                return self.send(400, {"error": str(e)})
         if u.path != "/api/upload":
             return self.send(404, {"error": "not found"})
         try:
@@ -423,9 +531,10 @@ class H(BaseHTTPRequestHandler):
             if not isinstance(c.get("groups"), list):
                 raise ValueError("нет групп")
             with LOCK:
+                c = restore_secrets(c, load_cfg())
                 save_cfg(c)
             _cache.clear()
-            return self.send(200, c)
+            return self.send(200, public_cfg(c))
         except Exception as e:
             return self.send(400, {"error": str(e)})
 

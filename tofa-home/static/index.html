@@ -214,6 +214,11 @@ async function api(p,opt){const r=await fetch("api/"+p,{cache:"no-store",...opt}
 const ACCENTS=["#3d9bff","#ff8a3d","#2fd16b","#b06bff","#ff5a7a","#22c3e6","#ffcf5c"];
 const BGS=[["lifehub","Life Hub","radial-gradient(120% 90% at 50% 0%,#0f2240,#050a13)"],["deep","Тёмный","#030509"],["aurora","Аврора","linear-gradient(120deg,#3a1e6e,#0e4d6e)"],
   ["forest","Лес","radial-gradient(120% 90% at 50% 0%,#0f3326,#04100b)"],["sunset","Закат","radial-gradient(120% 90% at 50% 0%,#4a1f2a,#120810)"],["image","Фото","#1b2a43"]];
+const SRC={json:{n:"Свой адрес (JSON)"},
+  system:{n:"Состояние сервера",f:[["cpu","CPU","%"],["ram","RAM","%"],["disk","Диск","%"],["uptime_h","Аптайм"," ч"]],hint:"Данные самого сервера — ключи не нужны."},
+  adguard:{n:"AdGuard Home",auth:"login",f:[["blocked_pct","Блок.","%"],["queries","Запросов",""],["avg_ms","Ответ"," мс"]],more:["blocked","protection"],hint:"Логин и пароль — те же, что для входа в AdGuard Home."},
+  kuma:{n:"Uptime Kuma",auth:"basickey",f:[["up","Работают",""],["down","Упали",""],["ms","Отклик"," мс"]],more:["total","down_names"],hint:"Ключ: Uptime Kuma → Настройки → API-ключи → «Добавить API-ключ»."},
+  immich:{n:"Immich",auth:"key",f:[["photos","Фото",""],["videos","Видео",""],["usage_gb","Занято"," ГБ"]],more:["users"],hint:"Ключ: Immich (под админом) → аватар → Настройки аккаунта → API-ключи → «Новый API-ключ»."}};
 const PRESETS={koshelek:["Кошелёк",":8095/api/summary",[["expenses","Расходы"," Ft"],["income","Доходы"," Ft"],["ops","Операций",""]]],
   kitchen:["TOFA Кухня",":7915/api/summary",[["items","Продуктов",""],["soon","Истекает",""],["expired","Просрочено",""],["shop","Купить",""]]],
   filament:["TOFA3D Filament",":7914/api/summary",[["kg","Филамент"," кг"],["low","Заканч.",""],["printer","P2S",""],["buy","Купить",""]]]};
@@ -416,7 +421,9 @@ function tileEditor(id,gid){
     <label class="chk"><input type="checkbox" id="eCheck" ${ed.t.check!==false?"checked":""}> Проверять, работает ли сервис</label>
     <label class="chk"><input type="checkbox" id="eTab" ${ed.t.newTab?"checked":""}> Открывать в новой вкладке</label>
     <div class="sec">Живые цифры (виджет)</div>
+    <label class="fl">Откуда брать данные<select id="eSrc">${Object.entries(SRC).map(([k,v])=>`<option value="${k}" ${(ed.t.widget.type||"json")===k?"selected":""}>${v.n}</option>`).join("")}</select></label>
     <div class="opts" id="ePre">${Object.entries(PRESETS).map(([k,[n]])=>`<button class="opt" data-pre="${k}">${n}</button>`).join("")}</div>
+    <div id="eAuth" class="pb" style="gap:8px"></div>
     <div style="display:flex;gap:8px"><input id="eWUrl" value="${esc(ed.t.widget.url)}" placeholder="http://…/api/summary (JSON)"><button class="btn ghost" id="eProbe">Проверить</button></div>
     <div class="probe" id="eProbeOut"></div>
     <div class="pb" id="eFields" style="gap:6px"></div>
@@ -424,16 +431,21 @@ function tileEditor(id,gid){
     <p class="hint">Виджет берёт числа из любого адреса, который отдаёт JSON. Нажми «Проверить» — появятся поля, нажми на нужное, чтобы добавить.</p>
     <button class="btn w" id="eOk">${id?"Готово":"Добавить плитку"}</button>
     ${id?`<button class="btn danger w" id="eDel">Удалить плитку</button>`:""}</div>`,()=>{
-    drawFields();
+    drawFields();drawAuth();
+    $("eSrc").onchange=()=>{readFields();const k=$("eSrc").value,src=SRC[k],prev=SRC[ed.t.widget.type||"json"];
+      const isDefault=!ed.t.widget.fields.length||(prev.f&&JSON.stringify(ed.t.widget.fields.map(f=>f.field))===JSON.stringify(prev.f.map(f=>f[0])));
+      ed.t.widget.type=k;if(src.f&&isDefault)ed.t.widget.fields=src.f.map(([field,label,suffix])=>({field,label,suffix}));
+      if(!src.f&&isDefault)ed.t.widget.fields=[];drawFields();drawAuth()};
     $("eIcon").oninput=e=>{$("eIcoPrev").innerHTML=icon(e.target.value.trim())};
     $("eGrab").onclick=async()=>{const u=$("eUrl").value.trim();if(!/^https?:/.test(u))return toast("Сначала впиши адрес сервиса");
       const b=$("eGrab");b.textContent="⏳";try{const r=await api("icon?url="+encodeURIComponent(u));if(r.error)throw new Error(r.error);
         $("eIcon").value=r.icon+"?v="+Date.now();$("eIcoPrev").innerHTML=icon($("eIcon").value);toast("Иконка найдена")}catch(err){toast(err.message)}b.textContent="🪄"};
     $("ePre").onclick=e=>{const b=e.target.closest("[data-pre]");if(!b)return;const [n,path,fs]=PRESETS[b.dataset.pre],host=location.hostname;
+      $("eSrc").value="json";ed.t.widget.type="json";drawAuth();
       $("eWUrl").value=`http://${host}${path}`;ed.t.widget.fields=fs.map(([field,label,suffix])=>({field,label,suffix}));
       if(!$("eName").value)$("eName").value=n;if(!$("eUrl").value)$("eUrl").value=`http://${host}${path.split("/api")[0]}`;drawFields()};
     $("eProbe").onclick=async()=>{const out=$("eProbeOut");out.textContent="Загружаю…";
-      try{const r=await api("probe?url="+encodeURIComponent($("eWUrl").value.trim()));if(r.error)throw new Error(r.error);
+      try{readFields();const r=await api("probe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tile:{id:ed.t.id,url:$("eUrl").value.trim()},widget:curWidget()})});if(r.error)throw new Error(r.error);
         const flat=[],walk=(o,p)=>{if(o&&typeof o==="object"&&!Array.isArray(o))Object.entries(o).forEach(([k,v])=>walk(v,p?p+"."+k:k));else if(p&&!Array.isArray(o))flat.push([p,o])};walk(r.data,"");
         out.innerHTML=flat.slice(0,40).map(([k,v])=>`<button data-f="${esc(k)}">${esc(k)} <span>${esc(String(v).slice(0,18))}</span></button>`).join("")||"Нет полей";
       }catch(err){out.textContent="Ошибка: "+err.message}};
@@ -441,13 +453,23 @@ function tileEditor(id,gid){
     $("eAddF").onclick=()=>{readFields();ed.t.widget.fields.push({field:"",label:"",suffix:""});drawFields()};
     $("eOk").onclick=()=>{readFields();const t=ed.t;Object.assign(t,{name:$("eName").value.trim()||"Без названия",url:$("eUrl").value.trim(),icon:$("eIcon").value.trim()||"🔗",
       desc:$("eDesc").value.trim(),size:+$("eSize").value,check:$("eCheck").checked,newTab:$("eTab").checked});
-      t.widget.url=$("eWUrl").value.trim();t.widget.fields=t.widget.fields.filter(f=>f.field);if(!t.widget.url||!t.widget.fields.length)t.widget=null;
+      t.widget=curWidget();t.widget.fields=t.widget.fields.filter(f=>f.field);if(!t.widget.fields.length||(t.widget.type==="json"&&!t.widget.url))t.widget=null;
       if(ed.isNew){cfg.groups.find(g=>g.id===ed.gid).tiles.push(t);
         if((t.icon==="🔗"||!t.icon)&&/^https?:/.test(t.url))api("icon?url="+encodeURIComponent(t.url)).then(r=>{if(r.icon){t.icon=r.icon+"?v="+Date.now();render()}}).catch(()=>{})}else{for(const g of cfg.groups){const i=(g.tiles||[]).findIndex(x=>x.id===t.id);if(i>=0)g.tiles[i]=t}}
       closePanel();render();poll("status");poll("w")};
     const d=$("eDel");d&&(d.onclick=()=>{if(!d.dataset.armed){d.dataset.armed=1;d.textContent="Точно удалить?";return}
       cfg.groups.forEach(g=>g.tiles=(g.tiles||[]).filter(x=>x.id!==ed.t.id));closePanel();render()});
   })}
+function drawAuth(){const k=ed.t.widget.type||"json",src=SRC[k],a=ed.t.widget.auth||{},el=$("eAuth");
+  $("ePre").hidden=k!=="json";$("eWUrl").hidden=k==="system";
+  $("eWUrl").placeholder=k==="json"?"http://…/api/summary (JSON)":"Адрес сервиса, если отличается от адреса плитки";
+  const pw=(id,ph,v)=>`<input id="${id}" type="password" autocomplete="new-password" placeholder="${v==="__keep__"?"••••••• сохранён":ph}" value="${v&&v!=="__keep__"?esc(v):""}">`;
+  el.innerHTML=(src.auth==="login"?`<div class="two"><input id="aUser" placeholder="Логин" value="${esc(a.user||"")}">${pw("aPass","Пароль",a.pass)}</div>`
+    :src.auth==="basickey"?pw("aPass","API-ключ",a.pass):src.auth==="key"?pw("aKey","API-ключ",a.key):"")+
+    (src.hint?`<p class="hint">${esc(src.hint)}${src.more?` Ещё есть поля: ${src.more.join(", ")}.`:""} Ключи и пароли хранятся только на сервере.</p>`:"")}
+function curWidget(){const w=ed.t.widget,k=$("eSrc").value,src=SRC[k],old=w.auth||{},val=(id,prev)=>{const e=$(id);return e&&e.value?e.value:prev==="__keep__"?"__keep__":""};
+  const auth=src.auth==="login"?{user:$("aUser").value.trim(),pass:val("aPass",old.pass)}:src.auth==="basickey"?{user:"",pass:val("aPass",old.pass)}:src.auth==="key"?{key:val("aKey",old.key),header:"x-api-key"}:null;
+  return {type:k,url:$("eWUrl").value.trim(),fields:w.fields,...(auth?{auth}:{})}}
 function drawFields(){$("eFields").innerHTML=ed.t.widget.fields.map((f,i)=>`<div class="frow"><input data-ff="${i}" value="${esc(f.field)}" placeholder="поле"><input data-fl="${i}" value="${esc(f.label)}" placeholder="подпись"><input data-fs="${i}" value="${esc(f.suffix||"")}" placeholder="ед."><button class="x" data-fdel="${i}">✕</button></div>`).join("")}
 function readFields(){document.querySelectorAll("[data-ff]").forEach(el=>{const i=+el.dataset.ff,f=ed.t.widget.fields[i];f.field=el.value.trim();f.label=document.querySelector(`[data-fl="${i}"]`).value;f.suffix=document.querySelector(`[data-fs="${i}"]`).value})}
 
