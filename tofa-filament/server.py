@@ -16,6 +16,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote, urljoin
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import html as htmlmod
 
@@ -165,18 +166,34 @@ def http_get(url, accept="text/html,*/*"):
 _go2rtc_ok = {}
 
 
+def _http_err_text(e):
+    try:
+        return f"{e} — {e.read(300).decode('utf-8', 'replace').strip()}"
+    except Exception:  # noqa
+        return str(e)
+
+
 def go2rtc_stream(base, name, src):
-    """Прописать камеру принтера в go2rtc (один раз; заново — если сменился IP или код)."""
+    """Прописать камеру принтера в go2rtc (один раз; заново — если сменился IP)."""
     if _go2rtc_ok.get(name) == src:
         return
     from urllib.parse import quote
-    with urlopen(f"{base}/api/streams", timeout=5) as r:
-        cur = json.loads(r.read() or b"{}") or {}
-    have = [p.get("url") for p in ((cur.get(name) or {}).get("producers") or [])]
-    if src not in have:
-        if name in cur:
-            urlopen(Request(f"{base}/api/streams?src={quote(name)}", method="DELETE"), timeout=5).close()
-        urlopen(Request(f"{base}/api/streams?name={quote(name)}&src={quote(src, safe='')}", method="PUT"), timeout=5).close()
+    mask = lambda u: re.sub(r"//[^@/]*@", "//***@", u or "")  # go2rtc прячет логин и код в ответе
+    def have():
+        with urlopen(f"{base}/api/streams", timeout=5) as r:
+            cur = json.loads(r.read() or b"{}") or {}
+        return name in cur, [mask(p.get("url")) for p in ((cur.get(name) or {}).get("producers") or [])]
+    exists, urls = have()
+    if not exists or mask(src) not in urls:
+        try:
+            if exists:
+                urlopen(Request(f"{base}/api/streams?src={quote(name)}", method="DELETE"), timeout=5).close()
+            urlopen(Request(f"{base}/api/streams?name={quote(name)}&src={quote(src, safe='')}", method="PUT"),
+                    timeout=10).close()
+        except HTTPError as e:
+            exists, urls = have()  # go2rtc мог создать поток, но ответить ошибкой — проверяем
+            if not exists or mask(src) not in urls:
+                raise RuntimeError(_http_err_text(e))
     _go2rtc_ok[name] = src
 
 
@@ -558,6 +575,8 @@ class Handler(BaseHTTPRequestHandler):
             url = f"{base}/{what}"
         try:
             r = urlopen(url, timeout=15)
+        except HTTPError as e:
+            return self.err(f"камера недоступна: {_http_err_text(e)}", 502)
         except Exception as e:  # noqa
             return self.err(f"камера недоступна: {e}", 502)
         with r:
