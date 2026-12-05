@@ -167,6 +167,8 @@ body.garl .head{padding-top:40px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:60;background:#1a2a44;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px}
 @media (max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.tile.w2{grid-column:span 2}.clock{text-align:left}.head{padding-top:18px}}
 .secret{-webkit-text-security:disc;text-security:disc}.secret:focus{-webkit-text-security:none;text-security:none}
+.dsc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.dsc b{display:block}.dsc .hint{margin:2px 0 0}
 </style>
 </head>
 <body class="bg-lifehub t-glass">
@@ -196,6 +198,7 @@ body.garl .head{padding-top:40px}
 <div class="garland" id="garland" hidden></div>
 <div class="ebar" id="ebar" hidden>
   <button class="btn ghost" id="styleBtn">🎨 Стиль</button>
+  <button class="btn ghost" id="findBtn">🔎 Сервисы</button>
   <button class="btn ghost" id="cancelBtn">Отмена</button>
   <button class="btn" id="saveBtn">Сохранить</button>
 </div>
@@ -219,6 +222,7 @@ const SRC={json:{n:"Свой адрес (JSON)"},
   system:{n:"Состояние сервера",f:[["cpu","CPU","%"],["ram","RAM","%"],["disk","Диск","%"],["uptime_h","Аптайм"," ч"]],hint:"Данные самого сервера — ключи не нужны."},
   adguard:{n:"AdGuard Home",auth:"login",f:[["blocked_pct","Блок.","%"],["queries","Запросов",""],["avg_ms","Ответ"," мс"]],more:["blocked","protection"],hint:"Логин и пароль — те же, что для входа в AdGuard Home."},
   kuma:{n:"Uptime Kuma",auth:"basickey",f:[["up","Работают",""],["down","Упали",""],["ms","Отклик"," мс"]],more:["total","down_names"],hint:"Ключ: Uptime Kuma → Настройки → API-ключи → «Добавить API-ключ»."},
+  wud:{n:"What's Up Docker",auth:"login",f:[["updates","Обновлений",""],["total","Контейнеров",""]],more:["names"],hint:"Логин и пароль — те же, что для входа в WUD (admin и твой пароль)."},
   immich:{n:"Immich",auth:"key",f:[["photos","Фото",""],["videos","Видео",""],["usage_gb","Занято"," ГБ"]],more:["users"],hint:"Ключ: Immich (под админом) → аватар → Настройки аккаунта → API-ключи → «Новый API-ключ»."}};
 const PRESETS={koshelek:["Кошелёк",":8095/api/summary",[["expenses","Расходы"," Ft"],["income","Доходы"," Ft"],["ops","Операций",""]]],
   kitchen:["TOFA Кухня",":7915/api/summary",[["items","Продуктов",""],["soon","Истекает",""],["expired","Просрочено",""],["shop","Купить",""]]],
@@ -487,6 +491,26 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("input",e=>{const gn=e.target.dataset&&e.target.dataset.gname;if(gn){cfg.groups.find(g=>g.id===gn).name=e.target.value}});
 $("editBtn").onclick=()=>{if(edit){if(JSON.stringify(cfg)!==saved)return save();edit=false;return render()}saved=JSON.stringify(cfg);edit=true;render()};
+/* ---------- поиск установленных сервисов ---------- */
+$("findBtn").onclick=async()=>{
+  openPanel(`<div class="ph"><h3>Сервисы на сервере</h3><button class="x" data-close>✕</button></div><div class="pb" id="dList"><p class="hint">Ищу контейнеры…</p></div>`);
+  let r;try{r=await api("discover")}catch(e){$("dList").innerHTML=`<p class="hint">Ошибка: ${esc(e.message)}</p>`;return}
+  if(r.error==="no_socket"){$("dList").innerHTML=`<p class="hint">TOFA Home пока не видит Docker. В CasaOS → TOFA Home → ⋮ → Настройки → «Тома» добавь:<br><b>/var/run/docker.sock</b> → <b>/var/run/docker.sock</b><br>и сохрани. После перезапуска здесь появится список всех установленных сервисов.</p>`;return}
+  const it=r.items||[];it.forEach(x=>{x.on_page=x.on_page||cfg.groups.some(g=>(g.tiles||[]).some(t=>x.ports.some(p=>new RegExp(":"+p+"(/|$)").test(t.url||""))))});
+  const miss=it.filter(x=>!x.on_page);
+  const gsel=`<select id="dGroup">${cfg.groups.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join("")}<option value="__new">＋ Новая группа «Сервер»</option></select>`;
+  $("dList").innerHTML=(miss.length?`<label class="fl">Куда добавлять${gsel}</label><button class="btn w" id="dAll">＋ Добавить все недостающие (${miss.length})</button>`:`<p class="hint">Все сервисы уже на странице 👍</p>`)+
+    it.map((x,i)=>`<div class="dsc"><div><b>${esc(x.title)}</b><span class="hint">${esc(x.container)} · порт ${x.ports.join(", ")}${x.widget?" · есть виджет":""}</span></div>${x.on_page?`<span class="hint">✓ уже есть</span>`:`<button class="btn ghost" data-dadd="${i}">＋</button>`}</div>`).join("");
+  const add=x=>{let gid=$("dGroup").value;if(gid==="__new"){let g=cfg.groups.find(g=>g.name==="Сервер");if(!g){g={id:uid(),name:"Сервер",tiles:[]};cfg.groups.push(g)}gid=g.id;$("dGroup").innerHTML=cfg.groups.map(g=>`<option value="${g.id}" ${g.id===gid?"selected":""}>${esc(g.name)}</option>`).join("")}
+    const src=SRC[x.widget],t={id:uid(),name:x.title,url:x.url,icon:x.icon||"🔗",desc:"",size:1,check:true,newTab:false,
+      widget:src&&src.f?{type:x.widget,url:"",fields:src.f.map(([field,label,suffix])=>({field,label,suffix}))}:null};
+    cfg.groups.find(g=>g.id===gid).tiles.push(t);x.on_page=true;
+    if(t.icon==="🔗")api("icon?url="+encodeURIComponent(t.url)).then(r=>{if(r.icon){t.icon=r.icon+"?v="+Date.now();render()}}).catch(()=>{});
+    return src&&src.auth;};
+  const redraw=(needAuth)=>{render();poll("status");$("findBtn").click();if(needAuth)toast("Не забудь вписать пароль/ключ в плитке — иначе виджет пустой")};
+  $("dList").querySelectorAll("[data-dadd]").forEach(b=>b.onclick=()=>redraw(add(it[b.dataset.dadd])));
+  const all=$("dAll");all&&(all.onclick=()=>{let na=false;miss.forEach(x=>{na=add(x)||na});redraw(na)});
+};
 $("addGroup").onclick=()=>{cfg.groups.push({id:uid(),name:"Новая группа",tiles:[]});render();const ins=document.querySelectorAll("[data-gname]");ins[ins.length-1].select()};
 $("styleBtn").onclick=styleEditor;
 $("cancelBtn").onclick=()=>{cfg=JSON.parse(saved);edit=false;closePanel();render();toast("Изменения отменены")};

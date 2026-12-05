@@ -198,7 +198,73 @@ def src_immich(base, auth):
             "usage_gb": round((st.get("usage") or 0) / 1e9, 1), "users": len(st.get("usageByUser") or [])}
 
 
-SOURCES = {"adguard": src_adguard, "kuma": src_kuma, "immich": src_immich}
+def src_wud(base, auth):
+    """What's Up Docker: сколько контейнеров с доступным обновлением."""
+    lst = jget(base + "/api/containers", auth)
+    upd = [c for c in lst if c.get("updateAvailable")]
+    def nm(c):
+        r = c.get("result") or {}
+        return f'{c.get("name")} → {r.get("tag") or "новая"}'
+    return {"updates": len(upd), "total": len(lst), "names": ", ".join(nm(c) for c in upd) or "всё свежее"}
+
+
+SOURCES = {"adguard": src_adguard, "kuma": src_kuma, "immich": src_immich, "wud": src_wud}
+
+
+# ---------- поиск установленных сервисов через Docker (сокет только на чтение списка) ----------
+DOCKER_SOCK = "/var/run/docker.sock"
+SKIP_PORTS = {53, 67, 68, 853, 443, 5353}
+KNOWN = [  # (часть имени образа, название, тип виджета)
+    ("adguard", "AdGuard Home", "adguard"), ("uptime-kuma", "Uptime Kuma", "kuma"), ("immich-server", "Immich", "immich"),
+    ("immich-app/server", "Immich", "immich"), ("wud", "What's Up Docker", "wud"), ("whats-up-docker", "What's Up Docker", "wud"),
+    ("duplicati", "Duplicati", ""), ("scrutiny", "Scrutiny", ""), ("beszel", "Beszel", ""), ("spoolman", "Spoolman", ""),
+    ("jellyfin", "Jellyfin", ""), ("qbittorrent", "qBittorrent", ""), ("audiobookshelf", "Audiobookshelf", ""),
+    ("portainer", "Portainer", ""), ("ntfy", "ntfy", ""), ("mealie", "Mealie", "")]
+
+
+def docker_get(path):
+    import http.client
+    import socket
+
+    class C(http.client.HTTPConnection):
+        def connect(self):
+            self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.sock.settimeout(5)
+            self.sock.connect(DOCKER_SOCK)
+    c = C("docker")
+    try:
+        c.request("GET", path)
+        r = c.getresponse()
+        return json.loads(r.read())
+    finally:
+        c.close()
+
+
+def discover():
+    if not os.path.exists(DOCKER_SOCK):
+        return {"error": "no_socket"}
+    cfg = load_cfg()
+    tiles = list(all_tiles(cfg))
+    out = []
+    for ct in docker_get("/containers/json"):
+        name = (ct.get("Names") or ["/?"])[0].lstrip("/")
+        image = ct.get("Image") or ""
+        if name == "tofa-home":
+            continue
+        ports = sorted({p["PublicPort"] for p in ct.get("Ports") or []
+                        if p.get("PublicPort") and p.get("Type") == "tcp" and p["PublicPort"] not in SKIP_PORTS})
+        if not ports:
+            continue  # база данных, redis и т.п. — у них нет страницы
+        title, wtype = next(((t, w) for k, t, w in KNOWN if k in image.lower() or k in name.lower()), (None, ""))
+        if not title:
+            title = re.sub(r"[-_]+", " ", name).strip().title()
+        on_page = any(re.search(rf":{p}(?:/|$)", str(t.get("url", ""))) for t in tiles for p in ports) or \
+            any(str(t.get("name", "")).lower() in (name.lower(), title.lower()) for t in tiles)
+        labels = ct.get("Labels") or {}
+        out.append({"container": name, "image": image, "title": title, "widget": wtype, "ports": ports,
+                    "url": f"http://{HOST}:{ports[0]}", "on_page": on_page, "icon": labels.get("icon", "")})
+    out.sort(key=lambda x: (x["on_page"], x["title"].lower()))
+    return {"items": out}
 
 
 def widget_data(t, w=None):
@@ -439,6 +505,8 @@ class H(BaseHTTPRequestHandler):
                 if not url.startswith("http"):
                     return self.send(400, {"error": "нужен адрес http(s)://…"})
                 return self.send(200, get_json(url))
+            if p == "/api/discover":
+                return self.send(200, discover())
             if p == "/api/health":
                 return self.send(200, {"ok": True})
             if p == "/api/backgrounds":
