@@ -37,7 +37,7 @@ _lock = threading.Lock()
 
 SPOOL_FIELDS = ["brand", "material", "name", "color_hex", "net_weight", "spool_weight",
                 "remaining", "price", "location", "ams_slot", "notes", "archived", "bought_at", "tray_uuid",
-                "img", "link", "place"]
+                "img", "link", "place", "barcode"]
 
 DEFAULT_SETTINGS = {
     "currency": "Ft", "kwh_price": 70, "printer_watt": 150, "wear_per_hour": 100,
@@ -85,6 +85,9 @@ def init_db():
             ts REAL, name TEXT, qty INTEGER, hours REAL, grams REAL,
             cost REAL, price REAL, items TEXT, deducted INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS codes(
+            code TEXT PRIMARY KEY, brand TEXT, material TEXT, name TEXT, color_hex TEXT,
+            net_weight REAL, spool_weight REAL, price REAL, link TEXT, img TEXT, updated_at REAL);
         CREATE TABLE IF NOT EXISTS revisions(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             started_at REAL, finished_at REAL, items TEXT, applied INTEGER DEFAULT 0, note TEXT DEFAULT '');
@@ -109,7 +112,8 @@ def init_db():
                     "ALTER TABLE prints ADD COLUMN note TEXT DEFAULT ''",
                     "ALTER TABLE spools ADD COLUMN img TEXT DEFAULT ''",
                     "ALTER TABLE spools ADD COLUMN link TEXT DEFAULT ''",
-                    "ALTER TABLE spools ADD COLUMN place TEXT DEFAULT ''"):
+                    "ALTER TABLE spools ADD COLUMN place TEXT DEFAULT ''",
+                    "ALTER TABLE spools ADD COLUMN barcode TEXT DEFAULT ''"):
             try:
                 con.execute(sql)
             except sqlite3.OperationalError:
@@ -436,6 +440,18 @@ def model_row(con, mid):
     return d
 
 
+def remember_code(con, sid):
+    """Катушка со штрихкодом пополняет справочник: следующую такую же заполним по коду."""
+    sp = con.execute("SELECT * FROM spools WHERE id=?", (sid,)).fetchone()
+    if not sp or not sp["barcode"]:
+        return
+    con.execute("INSERT OR REPLACE INTO codes(code, brand, material, name, color_hex, net_weight, spool_weight, price, "
+                "link, img, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (sp["barcode"], sp["brand"], sp["material"], sp["name"], sp["color_hex"], sp["net_weight"],
+                 sp["spool_weight"], sp["price"], sp["link"], sp["img"] if (sp["img"] or "").startswith("http") else "",
+                 time.time()))
+
+
 def clean_spool(data, partial=False):
     out = {}
     for k in SPOOL_FIELDS:
@@ -448,6 +464,8 @@ def clean_spool(data, partial=False):
                 v = 0.0
         elif k == "tray_uuid":
             v = str(v or "").strip()[:64]
+        elif k == "barcode":
+            v = re.sub(r"\s+", "", str(v or ""))[:64]
         elif k == "archived":
             v = 1 if v else 0
         elif k == "color_hex":
@@ -716,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True, "version": "5.8 (камера принтера)"})
+            return self.send_json({"ok": True, "version": "5.9 (штрихкоды и AMS)"})
         if path == "/api/printer/ftp-test":
             st = get_settings(con)
             if not st.get("printer_ip") or not st.get("printer_code"):
@@ -733,6 +751,7 @@ class Handler(BaseHTTPRequestHandler):
             d["created_at"] = d["updated_at"] = time.time()
             keys = ",".join(d)
             cur = con.execute(f"INSERT INTO spools({keys}) VALUES({','.join('?' * len(d))})", list(d.values()))
+            remember_code(con, cur.lastrowid)
             return self.send_json(row(con.execute("SELECT * FROM spools WHERE id=?", (cur.lastrowid,)).fetchone()), 201)
 
         if m and not m.group(2):
@@ -758,6 +777,7 @@ class Handler(BaseHTTPRequestHandler):
                     d["updated_at"] = time.time()
                     con.execute(f"UPDATE spools SET {','.join(k + '=?' for k in d)} WHERE id=?",
                                 list(d.values()) + [sid])
+                    remember_code(con, sid)
                 return self.send_json(row(con.execute("SELECT * FROM spools WHERE id=?", (sid,)).fetchone()))
             if method == "DELETE":
                 try:
@@ -919,6 +939,15 @@ class Handler(BaseHTTPRequestHandler):
             if method == "DELETE":
                 con.execute("DELETE FROM ideas WHERE id=?", (iid,))
                 return self.send_json({"deleted": iid})
+
+        # ---------- справочник заводских штрихкодов: код → данные катушки ----------
+        cm = re.fullmatch(r"/api/codes/([^/]+)", path)
+        if cm and method == "GET":
+            code = re.sub(r"\s+", "", unquote(cm.group(1)))[:64]
+            c = con.execute("SELECT * FROM codes WHERE code=?", (code,)).fetchone()
+            sp = [row(r) for r in con.execute("SELECT id, name, material, brand, remaining, place, ams_slot, archived, color_hex "
+                                              "FROM spools WHERE barcode=? ORDER BY archived, id", (code,))]
+            return self.send_json({"code": code, "known": bool(c), "data": row(c) if c else None, "spools": sp})
 
         # ---------- ревизия: сверка базы с весами ----------
         if path == "/api/revisions" and method == "GET":

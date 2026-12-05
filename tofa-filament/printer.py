@@ -350,6 +350,14 @@ def _base_type(t):
     return t
 
 
+def _num(v):
+    try:
+        v = float(v)
+        return v if v > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
 def slot_name(ams_id, tray_id):
     if ams_id in (254, 255):
         return "Внешняя"
@@ -510,7 +518,10 @@ class PrinterLink:
         return {"slot": slot_name(a, i), "ams": a, "tray": i, "empty": not typ, "type": typ,
                 "name": (t.get("tray_sub_brands") or "").strip(), "color": _hex(t.get("tray_color")),
                 "remain": rem if isinstance(rem, (int, float)) and rem >= 0 else None,
-                "uuid": "" if uid in EMPTY_UUID else uid, "humidity": unit.get("humidity")}
+                "uuid": "" if uid in EMPTY_UUID else uid, "humidity": unit.get("humidity"),
+                "weight": _num(t.get("tray_weight")), "spool_w": None,
+                "tmin": _num(t.get("nozzle_temp_min")), "tmax": _num(t.get("nozzle_temp_max")),
+                "idx": (t.get("tray_info_idx") or "").strip()}
 
     def tray_now_slot(self):
         with self.slock:

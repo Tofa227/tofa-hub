@@ -224,6 +224,11 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
   #revBox .rvi .t{flex:1 1 calc(100% - 50px)}#revBox .rvi .in,#revBox .rvi .res{margin-left:46px;flex:1 1 calc(100% - 56px);min-width:0}#revBox .rvi .in input{flex:1;width:0;min-width:0}
   #revBox .rvi .res{text-align:left}#revBox .rvi .res b{display:inline;margin-right:8px}#revBox .rvi .res br{display:none}#revBox .rvi .res button{margin-left:10px}
   #spools .cell{padding:8px;gap:8px}#spools .cell .dsc{width:40px;height:40px}#spools .cell .dsc i{width:31px;height:31px}#spools .shelf{grid-template-columns:40px 1fr}}
+.scanb{width:46px;height:46px;flex:none;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:var(--accent2);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.scanb svg{width:22px;height:22px}
+.amsbar{background:#0f2747;border-color:#1d3b66}.amsbar b{color:#cfe6ff}.amsbar span{color:#9fb6d6}.amsbar button{background:var(--accent);color:#04101f}
+#scCam video{width:100%;height:100%;object-fit:cover}
+.rvi.flash{box-shadow:0 0 0 2px var(--accent);border-radius:12px}
 </style>
 </head>
 <body>
@@ -250,10 +255,12 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
       <div><span>Катушек</span><b id="sCount">—</b></div>
       <div><span>На сумму</span><b id="sValue">—</b></div>
     </div>
+    <div class="lowbar amsbar" id="amsNew" hidden></div>
     <div class="lowbar" id="lowBar" hidden></div>
     <div class="stool">
       <label class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         <input id="q" placeholder="Поиск: чёрный, PETG, полка 2…" aria-label="Поиск катушки"></label>
+      <button class="scanb" id="stScan" aria-label="Сканировать штрихкод или QR" title="Сканировать"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 9v6M10 9v6M13 9v6M17 9v6"/></svg></button>
       <div class="vsw" role="group" aria-label="Вид">
         <button id="vGrid" aria-label="Плитки" title="Плитки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></button>
         <button id="vRack" aria-label="Стеллажи" title="Стеллажи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 3v18M20 3v18M4 8h16M4 14h16M4 20h16"/></svg></button>
@@ -449,6 +456,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
     <div><label>Производитель</label><input id="fBrand" list="brands"></div>
     <div><label>Материал</label><input id="fMaterial" list="materials"></div>
     <div><label>Название / цвет</label><input id="fName"></div>
+    <div><label>Штрихкод с катушки</label><div class="row" style="flex-wrap:nowrap"><input id="fBarcode" placeholder="например 06060203Z" autocomplete="off"><button class="btn ghost" type="button" id="fScan" aria-label="Сканировать штрихкод">📷</button></div></div>
     <div><label>Цвет (HEX)</label><div class="row" style="flex-wrap:nowrap"><input id="fColor" type="color" style="width:52px;padding:2px"><input id="fColorTxt"></div></div>
     <div><label>Вес пластика (нетто), г</label><input id="fNet" type="number"></div>
     <div><label>Вес пустой катушки, г</label><input id="fSpoolW" type="number"></div>
@@ -474,6 +482,15 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
   <datalist id="materials"><option>PLA</option><option>PLA Matte</option><option>PLA Silk</option><option>PETG</option><option>PETG HF</option><option>ABS</option><option>ASA</option><option>TPU</option><option>PLA-CF</option><option>PETG-CF</option><option>PA-CF</option></datalist>
 </div></div>
 
+<!-- Сканер штрихкода / QR -->
+<div class="modal" id="mScan"><div class="card">
+  <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 style="margin:0" id="scTitle">Сканер</h2><button class="x" style="width:36px;height:36px;flex:none" id="scClose" aria-label="Закрыть">✕</button></div>
+  <div class="cam" id="scCam" style="margin-top:12px"><video id="scVid" playsinline muted></video></div>
+  <p class="muted small" id="scHint">Наведи камеру на штрихкод катушки или на нашу QR-наклейку.</p>
+  <div class="row" style="flex-wrap:nowrap"><input id="scIn" placeholder="Или впиши код вручную" autocomplete="off"><button class="btn" id="scOk">OK</button></div>
+  <label class="btn ghost sm" style="margin-top:10px;cursor:pointer">📷 По фото<input type="file" accept="image/*" capture="environment" id="scPhoto" hidden></label>
+</div></div>
+
 <!-- Выбор катушки для места на полке -->
 <div class="modal" id="mPick"><div class="card">
   <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 id="pkTitle" style="margin:0">Что стоит здесь?</h2><button class="x" style="width:36px;height:36px;flex:none" data-close aria-label="Закрыть">✕</button></div>
@@ -486,6 +503,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
 
 <div class="toast" id="toast"></div>
 <script src="qrcode.js"></script>
+<script src="zxing.min.js"></script>
 <script>
 /* ===================== каталог Bambu Lab (цвета примерные) ===================== */
 const CATALOG = {
@@ -624,6 +642,7 @@ function renderRev(){
   const grp={};it.forEach(i=>{const q=parsePlace(i.place);const g=i.ams_slot?"AMS":q?q.rack.name:"Без места";(grp[g]=grp[g]||[]).push(i);});
   box.innerHTML=`<div class="rvhead"><div class="row" style="justify-content:space-between"><b style="font-size:17px">Идёт ревизия</b><span class="small" style="color:#9fb6d6">начата ${dAgo(revCur.started_at)}</span></div>
       <div class="rvbar"><i style="width:${it.length?done/it.length*100:0}%"></i></div>
+      <button class="btn sm" id="revScan" style="float:right;margin-top:-2px">📷 Скан</button>
       <div class="small" style="color:#cfe0f7">Проверено ${done} из ${it.length}${done?` · расхождение ${dsum>0?"+":""}${fmt(dsum)} г`:""}${miss?` · не найдено: ${miss}`:""}</div></div>
     ${Object.entries(grp).map(([g,arr])=>`<div class="card"><h2>${esc(g)}</h2>${arr.map(i=>{
       const pl=i.ams_slot?"AMS "+i.ams_slot:i.place?placeLabel(i.place,true).split(" · ").slice(1).join(" · "):(i.location||"");
@@ -644,6 +663,15 @@ function renderRev(){
   box.querySelectorAll("[data-same]").forEach(b=>b.onclick=()=>put(b.dataset.same,{same:true}));
   box.querySelectorAll("[data-miss]").forEach(b=>b.onclick=()=>put(b.dataset.miss,{missing:true}));
   box.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>put(b.dataset.reset,{reset:true}));
+  $("revScan").onclick=()=>scanOpen("Какая катушка на весах?",code=>{
+    let id=ourSpool(code),cand=[];
+    if(!id){cand=spools.filter(s=>s.barcode===code).map(s=>s.id).filter(x=>revCur.items.some(i=>i.spool_id===x));
+      const pend=cand.filter(x=>revCur.items.find(i=>i.spool_id===x).status==="pending");id=(pend[0]||cand[0])||null;}
+    if(!id)return toast("Такой катушки нет в этой ревизии");
+    if(cand.length>1)toast(`Таких катушек ${cand.length} — выбрана первая непроверенная`);
+    const el=box.querySelector(`[data-g="${id}"]`)||box.querySelector(`[data-reset="${id}"]`);if(!el)return;
+    const row=el.closest(".rvi");row.scrollIntoView({behavior:"smooth",block:"center"});row.classList.add("flash");setTimeout(()=>row.classList.remove("flash"),2500);
+    if(el.matches("input"))setTimeout(()=>el.focus(),300);});
   $("revFin").onclick=async()=>{const left=it.length-done;
     if(!confirm(`Исправить остатки по ${done} проверенным катушкам?${left?`\n${left} не проверены — останутся как есть.`:""}`))return;
     const r=await api(`revisions/${revCur.id}/finish`,"POST",{apply:true,archive_missing:$("revArch").checked});
@@ -711,6 +739,77 @@ $("rlMake").onclick=()=>{const r=racks().find(x=>x.id===$("rlRack").value);if(!r
   }
   const all=document.createElement("button");all.className="btn sm";all.textContent="Сохранить все";all.onclick=()=>$("rlOut").querySelectorAll("a").forEach(a=>a.click());$("rlOut").appendChild(all);
 };
+
+/* ===================== сканер: штрихкод катушки или наша QR-наклейка ===================== */
+let scanCb=null,scanStopFn=null;
+function scanStop(){try{scanStopFn&&scanStopFn()}catch(e){}scanStopFn=null;}
+function scanOpen(title,cb){
+  scanCb=cb;$("scTitle").textContent=title||"Сканер";$("scIn").value="";openModal("mScan");
+  const live=isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia;
+  $("scCam").hidden=!live;
+  $("scHint").textContent=live?"Наведи камеру на штрихкод катушки или на нашу QR-наклейку.":"Живая камера работает только по https (адрес Tailscale). Здесь — по фото или впиши код.";
+  if(live)scanLive();
+}
+async function scanLive(){
+  const vid=$("scVid");let stopped=false,stream=null,zr=null;
+  scanStopFn=()=>{stopped=true;try{zr&&zr.reset()}catch(e){}stream&&stream.getTracks().forEach(t=>t.stop());vid.srcObject=null;};
+  try{
+    if("BarcodeDetector" in window){
+      const bd=new BarcodeDetector({formats:["code_128","code_39","ean_13","ean_8","upc_a","qr_code","data_matrix"]});
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1280}}});
+      vid.srcObject=stream;await vid.play();
+      const loop=async()=>{if(stopped)return;try{const r=await bd.detect(vid);if(r[0]){scanGot(r[0].rawValue);return}}catch(e){}setTimeout(loop,180)};loop();
+    }else{zr=new ZXing.BrowserMultiFormatReader();await zr.decodeFromVideoDevice(null,vid,res=>{if(res&&!stopped)scanGot(res.getText())});}
+  }catch(e){$("scHint").textContent="Камера недоступна: "+e.message+". Сфотографируй или впиши код.";}
+}
+function scanGot(code){code=String(code||"").trim();if(!code)return;if(navigator.vibrate)navigator.vibrate(60);
+  scanStop();closeModal("mScan");const cb=scanCb;scanCb=null;cb&&cb(code);}
+$("scClose").onclick=()=>{scanStop();closeModal("mScan");};
+$("scOk").onclick=()=>scanGot($("scIn").value);
+$("scIn").onkeydown=e=>{if(e.key==="Enter")scanGot($("scIn").value);};
+$("scPhoto").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const url=URL.createObjectURL(f);
+  try{if("BarcodeDetector" in window){const r=await new BarcodeDetector({formats:["code_128","code_39","ean_13","ean_8","upc_a","qr_code"]}).detect(await createImageBitmap(f));if(r[0])return scanGot(r[0].rawValue);}
+    const res=await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url);scanGot(res.getText());}
+  catch(err){toast("Код не найден — сфотографируй ближе и ровнее или впиши вручную");}finally{URL.revokeObjectURL(url);}};
+const ourSpool=code=>{const m=/#spool\/(\d+)/.exec(code);return m?+m[1]:null;};
+// данные из справочника кода → в форму (заполняем пустые поля и цвет)
+function fillFromCode(d){if(!d)return;
+  const set=(id,v,force)=>{if(v!=null&&v!==""&&(force||!$(id).value||$(id).value==="PLA"))$(id).value=v;};
+  set("fBrand",d.brand,1);set("fMaterial",d.material,1);set("fName",d.name,1);
+  if(d.color_hex)setColor(d.color_hex);
+  if(d.net_weight){$("fNet").value=d.net_weight;if(!editId)$("fRemain").value=d.net_weight;}
+  set("fSpoolW",d.spool_weight,1);set("fPrice",d.price);set("fLink",d.link);
+  if(d.img&&!photoEdit.img){photoEdit={img:d.img,file:null,url:d.img};showPhotoEdit();}}
+async function lookupCode(code){try{return await api("codes/"+encodeURIComponent(code));}catch(e){return {code,known:false,spools:[]};}}
+$("fBarcode").onchange=async()=>{const c=$("fBarcode").value.trim();if(!c)return;const r=await lookupCode(c);
+  if(r.known){fillFromCode(r.data);toast("Заполнено по штрихкоду");}};
+$("fScan").onclick=()=>scanOpen("Штрихкод с катушки",async code=>{
+  if(ourSpool(code))return toast("Это наша наклейка, а нужен заводской штрихкод");
+  $("fBarcode").value=code;openModal("mEdit");$("fBarcode").onchange();});
+// сканер на складе: наша наклейка → карточка; заводской код → найти или добавить
+$("stScan").onclick=()=>scanOpen("Найти или добавить катушку",async code=>{
+  const id=ourSpool(code);if(id){location.hash="spool/"+id;return;}
+  const r=await lookupCode(code),act=r.spools.filter(x=>!x.archived);
+  if(act.length===1){location.hash="spool/"+act[0].id;return;}
+  if(act.length>1){$("q").value=code;renderStock();toast(`Таких катушек: ${act.length}`);return;}
+  openEdit(null,{...(r.data||{}),barcode:code,_title:r.known?"Новая катушка (по коду)":"Новый код — заполни один раз"});
+  if(r.known)toast("Заполнено по штрихкоду — проверь и сохрани");});
+
+/* ===================== AMS: катушка, которой нет в каталоге ===================== */
+function hexDist(a,b){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2]);}
+function trayPrefill(t){
+  const sub=t.name||"",cat=CATALOG[sub],brand=t.uuid?"Bambu Lab":"",col=(t.color||"#888888").slice(0,7);
+  let cname="";if(cat){const best=cat.c.map(([n,h])=>[n,hexDist(col,h)]).sort((a,b)=>a[1]-b[1])[0];if(best&&best[1]<60)cname=best[0];}
+  const net=t.weight||1000;
+  return {brand,material:cat?cat.mat:(t.type||"PLA"),name:[brand,sub||t.type,cname].filter(Boolean).join(" "),color_hex:col,
+    net_weight:net,remaining:t.remain!=null?Math.round(net*t.remain/100):net,spool_weight:250,ams_slot:t.slot==="Внешняя"?"":t.slot,
+    notes:t.tmin?`Сопло ${t.tmin}–${t.tmax} °C (с метки AMS)`:"",_tray:{slot:t.slot,uuid:t.uuid},_title:`Новая катушка из AMS ${t.slot}`};}
+function amsUnknown(){return ((P&&P.trays)||[]).filter(t=>!t.empty&&!t.spool);}
+function renderAmsNew(){const u=amsUnknown(),el=$("amsNew");el.hidden=!u.length;if(!u.length)return;
+  el.innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6ab8ff" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
+    <div><b>В AMS ${u.length===1?"катушка, которой нет":"катушки, которых нет"} на складе</b><br><span>${u.map(t=>`${esc(t.slot)}: ${esc(t.name||t.type)}${t.uuid?" (RFID)":""}`).join(", ")}</span></div>
+    <button id="amsAdd">Добавить</button>`;
+  $("amsAdd").onclick=()=>openEdit(null,trayPrefill(u[0]));}
 
 let routed=false;
 async function loadAll(){
@@ -817,7 +916,7 @@ function renderStock(){
   // список катушек
   const q=$("q").value.toLowerCase();
   const list=pool.filter(s=>(!stockF.mat||btype(s.material)===stockF.mat)&&(!stockF.low||isLow(s))&&
-     (!q||[s.brand,s.material,s.name,s.location,s.ams_slot,s.notes,"#"+s.id].join(" ").toLowerCase().includes(q)))
+     (!q||[s.brand,s.material,s.name,s.location,s.ams_slot,s.notes,s.barcode,"#"+s.id].join(" ").toLowerCase().includes(q)))
      .sort((a,b)=>(a.ams_slot?0:1)-(b.ams_slot?0:1)||String(a.ams_slot).localeCompare(String(b.ams_slot))||a.remaining-b.remaining);
   const ph=s=>spoolPhoto(s);
   const where=s=>[s.ams_slot?"AMS "+s.ams_slot:"",placeLabel(s.place,true),s.location].filter(Boolean).join(" · ");
@@ -871,16 +970,19 @@ $("fColor").oninput=()=>$("fColorTxt").value=$("fColor").value;
 $("fColorTxt").oninput=()=>{if(/^#[0-9a-f]{6}$/i.test($("fColorTxt").value))$("fColor").value=$("fColorTxt").value;};
 $("fNet").oninput=()=>{ if(!editId) $("fRemain").value=$("fNet").value; };
 
-function openEdit(s){
-  editId=s?s.id:null;
-  $("eTitle").textContent=s?`Катушка #${s.id}`:"Новая катушка";
+let pendingLink=null;
+function openEdit(s0,pre){
+  const s=s0||pre||null; pendingLink=pre&&pre._tray||null;
+  editId=s0?s0.id:null;
+  $("eTitle").textContent=s0?`Катушка #${s0.id}`:pre?(pre._title||"Новая катушка"):"Новая катушка";
+  $("fBarcode").value=s?.barcode??"";
   $("catMat").value=""; $("catColors").innerHTML="";
   $("fBrand").value=s?.brand??""; $("fMaterial").value=s?.material??"PLA"; $("fName").value=s?.name??"";
   setColor(s?.color_hex??"#888888");
   $("fNet").value=s?.net_weight??S.default_weight; $("fSpoolW").value=s?.spool_weight??250;
   $("fRemain").value=s?.remaining??S.default_weight; $("fPrice").value=s?.price??"";
   $("fLoc").value=s?.location??""; $("fSlot").value=s?.ams_slot??""; $("fNotes").value=s?.notes??"";
-  $("fPlace").innerHTML=placeOptions(s?.place??"");$("fLink").value=s?.link??""; photoEdit={img:s?.img??"",file:null,url:s?spoolPhoto(s):""}; showPhotoEdit();
+  $("fPlace").innerHTML=placeOptions(s?.place??"");$("fLink").value=s?.link??""; photoEdit={img:s?.img??"",file:null,url:s0?spoolPhoto(s0):(/^https?:/.test(s?.img||"")?s.img:"")}; showPhotoEdit();
   closeModal("mSpool"); openModal("mEdit");
 }
 let photoEdit={img:"",file:null,url:""};
@@ -900,7 +1002,7 @@ $("fFetch").onclick=async()=>{const url=$("fLink").value.trim();if(!url)return t
 $("eSave").onclick=async()=>{
   const d={brand:$("fBrand").value,material:$("fMaterial").value||"PLA",name:$("fName").value,color_hex:$("fColorTxt").value,
     net_weight:$("fNet").value,spool_weight:$("fSpoolW").value,remaining:$("fRemain").value,price:$("fPrice").value,
-    location:$("fLoc").value,ams_slot:$("fSlot").value,notes:$("fNotes").value,link:$("fLink").value.trim(),place:$("fPlace").value};
+    location:$("fLoc").value,ams_slot:$("fSlot").value,notes:$("fNotes").value,link:$("fLink").value.trim(),place:$("fPlace").value,barcode:$("fBarcode").value.trim()};
   if(!photoEdit.file&&!photoEdit.img.startsWith("upload"))d.img=photoEdit.img;
   try{
     if(d.ams_slot){ for(const o of spools.filter(x=>x.ams_slot===d.ams_slot&&x.id!==editId)) await api("spools/"+o.id,"PUT",{ams_slot:""}); }
@@ -908,6 +1010,7 @@ $("eSave").onclick=async()=>{
     if(photoEdit.file){const pr=await fetch(`api/spools/${r.id}/photo`,{method:"POST",headers:{"Content-Type":"image/jpeg"},body:photoEdit.file});
       if(!pr.ok)toast("Фото не сохранилось");}
     else if(!photoEdit.img&&editId)await fetch(`api/spools/${r.id}/photo`,{method:"DELETE"});
+    if(!editId&&pendingLink){await api("printer/link","POST",{slot:pendingLink.slot,spool_id:r.id,uuid:pendingLink.uuid||""});pendingLink=null;}
     closeModal("mEdit"); toast("Сохранено ✔"); await loadAll(); location.hash="spool/"+r.id;
   }catch(e){toast("Ошибка: "+e.message);}
 };
@@ -1210,9 +1313,12 @@ async function loadPrinter(){
   if(!$("pTrays").contains(document.activeElement)) $("pTrays").innerHTML=(P.trays||[]).length?P.trays.map(t=>`<div class="tray ${t.slot===P.tray_now?"now":""}">
     <div class="row" style="flex-wrap:nowrap"><div class="sw" style="width:34px;height:34px;background:${t.empty?"transparent":esc(t.color||"#888")};${t.empty?"border-style:dashed":""}"></div>
     <div><b>${esc(t.slot)}</b> ${t.empty?'<span class="muted">пусто</span>':esc(t.name||t.type)}<br><span class="muted small">${t.remain!=null?t.remain+"% по метке":(t.empty?"":"без RFID")}${t.uuid?" · RFID":""}</span></div></div>
+    ${!t.empty&&!t.spool?`<button class="btn sm" style="margin-top:8px;width:100%" data-tadd="${esc(t.slot)}">＋ В каталог${t.uuid?" (данные с RFID)":""}</button>`:""}
     <select data-slot="${esc(t.slot)}" data-uuid="${esc(t.uuid)}"><option value="">— катушка не привязана —</option>
       ${act.map(s=>`<option value="${s.id}" ${t.spool&&t.spool.id===s.id?"selected":""}>#${s.id} ${esc(s.material)} ${esc(s.name)} (${fmt(s.remaining)} г)</option>`).join("")}</select></div>`).join("")
     :'<span class="muted small">Данных об AMS пока нет.</span>';
+  document.querySelectorAll("#pTrays [data-tadd]").forEach(b=>b.onclick=()=>{const t=P.trays.find(x=>x.slot===b.dataset.tadd);if(t)openEdit(null,trayPrefill(t));});
+  renderAmsNew();
   document.querySelectorAll("#pTrays select").forEach(el=>el.onchange=async()=>{
     await api("printer/link","POST",{slot:el.dataset.slot,spool_id:el.value?Number(el.value):null,uuid:el.dataset.uuid});
     toast(el.value?"Привязано":"Отвязано"); await loadAll();});
