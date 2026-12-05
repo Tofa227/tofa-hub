@@ -224,6 +224,8 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
   #revBox .rvi .t{flex:1 1 calc(100% - 50px)}#revBox .rvi .in,#revBox .rvi .res{margin-left:46px;flex:1 1 calc(100% - 56px);min-width:0}#revBox .rvi .in input{flex:1;width:0;min-width:0}
   #revBox .rvi .res{text-align:left}#revBox .rvi .res b{display:inline;margin-right:8px}#revBox .rvi .res br{display:none}#revBox .rvi .res button{margin-left:10px}
   #spools .cell{padding:8px;gap:8px}#spools .cell .dsc{width:40px;height:40px}#spools .cell .dsc i{width:31px;height:31px}#spools .shelf{grid-template-columns:40px 1fr}}
+#fAms{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}#fAms button{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+#fAms button i{width:22px;height:22px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.2)}#fAms button small{color:var(--muted);display:block}
 .scanb{width:46px;height:46px;flex:none;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:var(--accent2);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .scanb svg{width:22px;height:22px}
 .amsbar{background:#0f2747;border-color:#1d3b66}.amsbar b{color:#cfe6ff}.amsbar span{color:#9fb6d6}.amsbar button{background:var(--accent);color:#04101f}
@@ -445,6 +447,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
 <!-- Окно катушки (создание / редактирование) -->
 <div class="modal" id="mEdit"><div class="card">
   <div class="row" style="justify-content:space-between"><h2 id="eTitle" style="margin:0">Новая катушка</h2><button class="x" style="width:36px;height:36px" data-close>✕</button></div>
+  <div id="fAmsBox" hidden><h3>Взять из AMS</h3><p class="muted small" style="margin-top:-6px">Цвет, материал, остаток и температуры — с того, что считал принтер.</p><div class="opts" id="fAms"></div></div>
   <h3>Из каталога Bambu Lab</h3>
   <div class="grid g2">
     <div><label>Материал</label><select id="catMat"></select></div>
@@ -458,7 +461,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
     <div><label>Название / цвет</label><input id="fName"></div>
     <div><label>Штрихкод с катушки</label><div class="row" style="flex-wrap:nowrap"><input id="fBarcode" placeholder="например 06060203Z" autocomplete="off"><button class="btn ghost" type="button" id="fScan" aria-label="Сканировать штрихкод">📷</button></div></div>
     <div><label>Цвет (HEX)</label><div class="row" style="flex-wrap:nowrap"><input id="fColor" type="color" style="width:52px;padding:2px"><input id="fColorTxt"></div></div>
-    <div><label>Вес пластика (нетто), г</label><input id="fNet" type="number"></div>
+    <div><label>Номинал: пластика в новой катушке, г</label><input id="fNet" type="number" placeholder="1000"></div>
     <div><label>Вес пустой катушки, г</label><input id="fSpoolW" type="number"></div>
     <div><label>На весах вместе с катушкой (брутто), г</label><input id="fGross" type="number" inputmode="decimal" placeholder="поставь на весы и впиши"></div>
     <div><label>Остаток пластика (нетто), г</label><input id="fRemain" type="number"><div class="muted small" id="fGrossHint" style="margin-top:4px">Считается сам: брутто − пустая катушка</div></div>
@@ -805,6 +808,13 @@ function trayPrefill(t){
   return {brand,material:cat?cat.mat:(t.type||"PLA"),name:[brand,sub||t.type,cname].filter(Boolean).join(" "),color_hex:col,
     net_weight:net,remaining:t.remain!=null?Math.round(net*t.remain/100):net,spool_weight:250,ams_slot:t.slot==="Внешняя"?"":t.slot,
     notes:t.tmin?`Сопло ${t.tmin}–${t.tmax} °C (с метки AMS)`:"",_tray:{slot:t.slot,uuid:t.uuid},_title:`Новая катушка из AMS ${t.slot}`};}
+function fillFromTray(t){if(!t)return;const d=trayPrefill(t);
+  if(d.brand)$("fBrand").value=d.brand;$("fMaterial").value=d.material;$("fName").value=d.name;setColor(d.color_hex);
+  $("fNet").value=d.net_weight;$("fGross").value="";$("fRemain").value=d.remaining;
+  $("fGrossHint").textContent=t.remain!=null?`Остаток с AMS: ${t.remain}% от ${fmt(d.net_weight)} г`:"AMS не знает остаток (катушка без RFID) — взвесь";
+  if(d.ams_slot)$("fSlot").value=d.ams_slot;
+  if(d.notes&&!$("fNotes").value.includes("°C"))$("fNotes").value=($("fNotes").value?$("fNotes").value+"\n":"")+d.notes;
+  pendingLink=d._tray;toast(`Данные из ${t.slot} подставлены`);}
 function amsUnknown(){return ((P&&P.trays)||[]).filter(t=>!t.empty&&!t.spool);}
 function renderAmsNew(){const u=amsUnknown(),el=$("amsNew");el.hidden=!u.length;if(!u.length)return;
   el.innerHTML=`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6ab8ff" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>
@@ -984,6 +994,9 @@ function openEdit(s0,pre){
   editId=s0?s0.id:null;
   $("eTitle").textContent=s0?`Катушка #${s0.id}`:pre?(pre._title||"Новая катушка"):"Новая катушка";
   $("fBarcode").value=s?.barcode??"";
+  const tr=((P&&P.trays)||[]).filter(t=>!t.empty);$("fAmsBox").hidden=!tr.length;
+  $("fAms").innerHTML=tr.map(t=>`<button type="button" data-ft="${esc(t.slot)}"><i style="background:${esc((t.color||"#888").slice(0,7))}"></i><span>${esc(t.slot)} · ${esc(t.name||t.type)}<small>${t.remain!=null?t.remain+"% ≈ "+fmt(Math.round((t.weight||1000)*t.remain/100))+" г":"остаток неизвестен"}${t.spool?" · уже #"+t.spool.id:""}</small></span></button>`).join("");
+  $("fAms").querySelectorAll("[data-ft]").forEach(b=>b.onclick=()=>fillFromTray(P.trays.find(x=>x.slot===b.dataset.ft)));
   $("catMat").value=""; $("catColors").innerHTML="";
   $("fBrand").value=s?.brand??""; $("fMaterial").value=s?.material??"PLA"; $("fName").value=s?.name??"";
   setColor(s?.color_hex??"#888888");
@@ -1018,7 +1031,7 @@ $("eSave").onclick=async()=>{
     if(photoEdit.file){const pr=await fetch(`api/spools/${r.id}/photo`,{method:"POST",headers:{"Content-Type":"image/jpeg"},body:photoEdit.file});
       if(!pr.ok)toast("Фото не сохранилось");}
     else if(!photoEdit.img&&editId)await fetch(`api/spools/${r.id}/photo`,{method:"DELETE"});
-    if(!editId&&pendingLink){await api("printer/link","POST",{slot:pendingLink.slot,spool_id:r.id,uuid:pendingLink.uuid||""});pendingLink=null;}
+    if(pendingLink&&pendingLink.slot!=="Внешняя"){await api("printer/link","POST",{slot:pendingLink.slot,spool_id:r.id,uuid:pendingLink.uuid||""});}pendingLink=null;
     closeModal("mEdit"); toast("Сохранено ✔"); await loadAll(); location.hash="spool/"+r.id;
   }catch(e){toast("Ошибка: "+e.message);}
 };
@@ -1035,6 +1048,9 @@ async function openSpool(id){
    ${s.img?`<img class="sphBig" src="${spoolPhoto(s)}" alt="" onerror="this.remove()">`:""}
    ${s.link?`<a class="small" href="${esc(s.link)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px">🔗 страница в магазине</a>`:""}
    <div class="meter" style="height:10px;margin-top:14px"><i style="width:${pct}%;background:${pct<20?"var(--bad)":pct<45?"var(--warn)":"var(--ok)"}"></i></div>
+   ${(()=>{const t=((P&&P.trays)||[]).find(x=>x.spool&&x.spool.id===s.id&&x.remain!=null);if(!t)return "";
+     const g=Math.round((s.net_weight||1000)*t.remain/100);if(Math.abs(g-s.remaining)<15)return "";
+     return `<div class="lowbar amsbar" style="margin-top:12px"><div><b>AMS ${esc(t.slot)}: ${t.remain}% ≈ ${fmt(g)} г</b><br><span>в базе ${fmt(s.remaining)} г</span></div><button id="amsSync" data-g="${g}">Применить</button></div>`;})()}
    <div class="row" style="justify-content:space-between"><b>${fmt(s.remaining)} г из ${fmt(s.net_weight)}</b><span class="muted">${fmt(perG(s),1)} ${esc(S.currency)}/г · ≈ ${money(s.remaining*perG(s))}</span></div>
    <div>${s.place?`<span class="tag">${esc(placeLabel(s.place))}</span>`:""}${s.ams_slot?`<span class="tag ams">AMS ${esc(s.ams_slot)}</span>`:""}${s.location?`<span class="tag">${esc(s.location)}</span>`:""}</div>
    ${s.notes?`<p class="small">${esc(s.notes)}</p>`:""}
@@ -1058,6 +1074,8 @@ async function openSpool(id){
      <button class="btn danger" id="sDel">Удалить</button></div>`;
   openModal("mSpool");
   drawLabel(s);
+  if($("amsSync"))$("amsSync").onclick=async()=>{const g=+$("amsSync").dataset.g,sp=spools.find(x=>x.id==id);
+    await api(`spools/${id}/use`,"POST",{grams:(sp.remaining||0)-g,reason:"остаток по AMS"});toast("Остаток обновлён по AMS");await loadAll();openSpool(id);};
   $("uBtn").onclick=async()=>{const g=parseFloat($("uG").value);if(!g)return;await api(`spools/${id}/use`,"POST",{grams:g,reason:"вручную"});toast("Списано");await loadAll();openSpool(id);};
   $("wBtn").onclick=async()=>{const g=parseFloat($("wG").value);if(!g)return;const r=await api(`spools/${id}/weigh`,"POST",{gross:g});toast(`Остаток ${fmt(r.remaining)} г`);await loadAll();openSpool(id);};
   $("pBtn").onclick=async()=>{const v=$("pSel").value;await api("spools/"+id,"PUT",{place:v});
