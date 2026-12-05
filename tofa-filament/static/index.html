@@ -460,7 +460,8 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
     <div><label>Цвет (HEX)</label><div class="row" style="flex-wrap:nowrap"><input id="fColor" type="color" style="width:52px;padding:2px"><input id="fColorTxt"></div></div>
     <div><label>Вес пластика (нетто), г</label><input id="fNet" type="number"></div>
     <div><label>Вес пустой катушки, г</label><input id="fSpoolW" type="number"></div>
-    <div><label>Остаток сейчас, г</label><input id="fRemain" type="number"></div>
+    <div><label>На весах вместе с катушкой (брутто), г</label><input id="fGross" type="number" inputmode="decimal" placeholder="поставь на весы и впиши"></div>
+    <div><label>Остаток пластика (нетто), г</label><input id="fRemain" type="number"><div class="muted small" id="fGrossHint" style="margin-top:4px">Считается сам: брутто − пустая катушка</div></div>
     <div><label>Цена катушки, <span class="cur"></span></label><input id="fPrice" type="number"></div>
     <div><label>Где лежит</label><input id="fLoc" placeholder="Полка 2 / сушилка / AMS"></div>
     <div><label>Слот AMS</label><select id="fSlot"></select></div>
@@ -968,7 +969,14 @@ $("catMat").onchange=()=>{
 function setColor(h){$("fColor").value=h;$("fColorTxt").value=h;}
 $("fColor").oninput=()=>$("fColorTxt").value=$("fColor").value;
 $("fColorTxt").oninput=()=>{if(/^#[0-9a-f]{6}$/i.test($("fColorTxt").value))$("fColor").value=$("fColorTxt").value;};
-$("fNet").oninput=()=>{ if(!editId) $("fRemain").value=$("fNet").value; };
+$("fNet").oninput=()=>{ if(!editId&&!$("fGross").value) $("fRemain").value=$("fNet").value; };
+// взвесил катушку целиком → остаток пластика = брутто − вес пустой катушки
+function grossCalc(){const g=parseFloat($("fGross").value),sw=parseFloat($("fSpoolW").value)||0;
+  if(!(g>0)){$("fGrossHint").textContent="Считается сам: брутто − пустая катушка";return;}
+  const net=Math.max(0,Math.round(g-sw));$("fRemain").value=net;
+  $("fGrossHint").textContent=`${fmt(g)} − ${fmt(sw)} (катушка) = ${fmt(net)} г пластика`;}
+$("fGross").oninput=grossCalc;$("fSpoolW").addEventListener("input",grossCalc);
+$("fRemain").addEventListener("input",()=>{if($("fGross").value){$("fGross").value="";$("fGrossHint").textContent="Введено вручную (нетто)";}});
 
 let pendingLink=null;
 function openEdit(s0,pre){
@@ -980,7 +988,7 @@ function openEdit(s0,pre){
   $("fBrand").value=s?.brand??""; $("fMaterial").value=s?.material??"PLA"; $("fName").value=s?.name??"";
   setColor(s?.color_hex??"#888888");
   $("fNet").value=s?.net_weight??S.default_weight; $("fSpoolW").value=s?.spool_weight??250;
-  $("fRemain").value=s?.remaining??S.default_weight; $("fPrice").value=s?.price??"";
+  $("fRemain").value=s?.remaining??S.default_weight; $("fPrice").value=s?.price??""; $("fGross").value=""; grossCalc();
   $("fLoc").value=s?.location??""; $("fSlot").value=s?.ams_slot??""; $("fNotes").value=s?.notes??"";
   $("fPlace").innerHTML=placeOptions(s?.place??"");$("fLink").value=s?.link??""; photoEdit={img:s?.img??"",file:null,url:s0?spoolPhoto(s0):(/^https?:/.test(s?.img||"")?s.img:"")}; showPhotoEdit();
   closeModal("mSpool"); openModal("mEdit");
