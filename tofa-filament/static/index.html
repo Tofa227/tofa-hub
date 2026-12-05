@@ -137,7 +137,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
 .sphBig{width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:#fff;display:block;margin-top:12px}
 #fPhotoPrev{width:84px;height:84px;object-fit:cover;border-radius:12px;background:#0a1220;border:1px solid var(--line)}
 .cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
-.cam img{width:100%;height:100%;object-fit:contain;display:block}
+.cam img,.cam video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
 .cam span{position:absolute}
 .cam:fullscreen{border-radius:0;aspect-ratio:auto}
 /* ---------- склад: сводка, фильтры, плитки / список ---------- */
@@ -345,7 +345,7 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
     <div class="card" id="camCard" hidden>
       <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Камера</h2>
         <div class="row"><button class="btn ghost sm" id="camSnap">📸 Снимок</button><button class="btn ghost sm" id="camFull">⛶</button></div></div>
-      <div class="cam"><img id="camImg" alt=""><span id="camMsg" class="muted small">подключаюсь…</span></div></div>
+      <div class="cam"><video id="camVid" muted autoplay playsinline hidden></video><img id="camImg" alt="" hidden><span id="camMsg" class="muted small">подключаюсь…</span></div></div>
     <div class="card"><h2>AMS</h2><div id="pTrays" class="trays"></div>
       <p class="muted small" style="margin-bottom:0">Катушки Bambu с RFID привязываются один раз — дальше приложение узнаёт их в любом слоте. Остальные привязывай к слоту, когда вставляешь.</p></div>
     <div class="card" id="pLast" style="display:none"></div>
@@ -405,7 +405,9 @@ nav .nadd{order:9;background:linear-gradient(180deg,#5aaeff,#3d8ff0);color:#fff;
     <div class="card">
       <h2>Принтер Bambu Lab (только чтение)</h2>
       <div class="grid g2">
-        <div><label>Камера (адрес ustreamer, пусто = нет камеры)</label><input data-s="camera_url" placeholder="http://192.168.1.101:8090"></div>
+        <div><label>Камера во вкладке «Принтер»</label><select data-s="camera_source"><option value="printer">Камера принтера (через go2rtc)</option><option value="usb">USB-камера (ustreamer)</option><option value="off">Не показывать</option></select></div>
+        <div><label>Адрес go2rtc</label><input data-s="go2rtc_url" placeholder="http://192.168.1.101:1984"></div>
+        <div><label>USB-камера (адрес ustreamer)</label><input data-s="camera_url" placeholder="http://192.168.1.101:8090"></div>
         <div><label>IP принтера</label><input data-s="printer_ip" placeholder="192.168.1.10"></div>
         <div><label>Код доступа</label><input data-s="printer_code" type="text" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore></div>
         <div><label>Серийный номер (пусто = определить сам)</label><input data-s="printer_serial"></div>
@@ -572,13 +574,24 @@ function closeModal(id){$(id).classList.remove("on"); if(id==="mSpool" && locati
 
 /* ===================== загрузка ===================== */
 /* ===================== камера ===================== */
-function camToggle(){const on=curTab==="printer"&&!!(S&&S.camera_url)&&!document.hidden,img=$("camImg");
-  $("camCard").hidden=!(S&&S.camera_url);
-  if(on&&!img.getAttribute("src")){$("camMsg").textContent="подключаюсь…";$("camMsg").hidden=false;img.src="api/camera/stream?t="+Date.now();}
-  if(!on&&img.getAttribute("src")){img.removeAttribute("src");img.src="";img.removeAttribute("src");}} // уходим со вкладки — поток закрывается, сервер не грузится
+const camSrc=()=>(S&&S.camera_source)||"printer";
+const camEl=()=>camSrc()==="printer"?$("camVid"):$("camImg");
+function camStop(){const v=$("camVid"),i=$("camImg");
+  if(v.getAttribute("src")){v.pause();v.removeAttribute("src");v.load();}
+  if(i.getAttribute("src")){i.removeAttribute("src");}}
+function camToggle(){const show=camSrc()==="printer"?!!S.printer_ip:camSrc()==="usb"?!!S.camera_url:false;
+  $("camCard").hidden=!show;
+  const on=show&&curTab==="printer"&&!document.hidden,el=camEl();
+  $("camVid").hidden=camSrc()!=="printer";$("camImg").hidden=camSrc()==="printer";
+  if(on&&!el.getAttribute("src")){camStop();$("camMsg").textContent="подключаюсь…";$("camMsg").hidden=false;
+    el.src="api/camera/stream?t="+Date.now();if(el.play)el.play().catch(()=>{});}
+  if(!on)camStop();} // ушли со вкладки — поток закрывается, сервер не грузится
 $("camImg").onload=()=>{$("camMsg").hidden=true;};
-$("camImg").onerror=()=>{if(!$("camImg").getAttribute("src"))return;$("camMsg").hidden=false;$("camMsg").textContent="камера недоступна — запущен ли ustreamer?";
-  $("camImg").removeAttribute("src");setTimeout(camToggle,5000);};
+$("camVid").onplaying=()=>{$("camMsg").hidden=true;};
+const camFail=()=>{const el=camEl();if(!el.getAttribute("src"))return;$("camMsg").hidden=false;
+  $("camMsg").textContent=camSrc()==="printer"?"камера принтера недоступна — включён ли на принтере «LAN Only Liveview» и запущен ли go2rtc?":"камера недоступна — запущен ли ustreamer?";
+  camStop();setTimeout(camToggle,8000);};
+$("camImg").onerror=camFail;$("camVid").onerror=camFail;
 document.addEventListener("visibilitychange",camToggle);
 $("camSnap").onclick=async()=>{try{const r=await fetch("api/camera/snapshot");if(!r.ok)throw new Error(r.status);
   const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download=`printer-${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.jpg`;a.click();}
@@ -1089,7 +1102,7 @@ function renderHist(){
 /* ===================== настройки ===================== */
 function fillSettings(){document.querySelectorAll("[data-s]").forEach(el=>{if(el.type==="checkbox")el.checked=!!S[el.dataset.s];else el.value=S[el.dataset.s]??"";});}
 $("saveSet").onclick=async()=>{
-  const d={};document.querySelectorAll("[data-s]").forEach(el=>{const k=el.dataset.s;d[k]=el.type==="checkbox"?el.checked:["currency","label_size","public_url","camera_url","printer_ip","printer_code","printer_serial"].includes(k)?el.value.trim():(parseFloat(el.value)||0);});
+  const d={};document.querySelectorAll("[data-s]").forEach(el=>{const k=el.dataset.s;d[k]=el.type==="checkbox"?el.checked:["currency","label_size","public_url","camera_url","camera_source","go2rtc_url","printer_ip","printer_code","printer_serial"].includes(k)?el.value.trim():(parseFloat(el.value)||0);});
   try{S=await api("settings","PUT",d);toast("Настройки сохранены");await loadAll();}catch(e){toast("Ошибка: "+e.message);}
 };
 

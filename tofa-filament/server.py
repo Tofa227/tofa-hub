@@ -46,7 +46,9 @@ DEFAULT_SETTINGS = {
     "printer_ip": "", "printer_code": "", "printer_serial": "",
     "auto_deduct": True, "tg_notify": True,
     "eur_rate": 400,
-    "camera_url": "http://192.168.1.101:8090",
+    "camera_url": "http://192.168.1.101:8090",   # USB-камера через ustreamer
+    "camera_source": "printer",                    # printer | usb | off
+    "go2rtc_url": "http://192.168.1.101:1984",     # go2rtc переводит RTSPS принтера в видео для браузера
     # стеллажи: полки нумеруются сверху (1 = верхняя), места на полке слева направо
     "racks": [{"id": "S1", "name": "Чёрный стеллаж", "rows": 5, "cols": 2},
               {"id": "S2", "name": "Серый стеллаж", "rows": 4, "cols": 2}],
@@ -158,6 +160,24 @@ def http_get(url, accept="text/html,*/*"):
     req = Request(url, headers={"User-Agent": UA, "Accept": accept, "Accept-Language": "hu,en;q=0.8,ru;q=0.6"})
     with urlopen(req, timeout=15) as r:
         return r.read(2_000_000).decode(r.headers.get_content_charset() or "utf-8", "replace"), r.geturl()
+
+
+_go2rtc_ok = {}
+
+
+def go2rtc_stream(base, name, src):
+    """Прописать камеру принтера в go2rtc (один раз; заново — если сменился IP или код)."""
+    if _go2rtc_ok.get(name) == src:
+        return
+    from urllib.parse import quote
+    with urlopen(f"{base}/api/streams", timeout=5) as r:
+        cur = json.loads(r.read() or b"{}") or {}
+    have = [p.get("url") for p in ((cur.get(name) or {}).get("producers") or [])]
+    if src not in have:
+        if name in cur:
+            urlopen(Request(f"{base}/api/streams?src={quote(name)}", method="DELETE"), timeout=5).close()
+        urlopen(Request(f"{base}/api/streams?name={quote(name)}&src={quote(src, safe='')}", method="PUT"), timeout=5).close()
+    _go2rtc_ok[name] = src
 
 
 def fetch_photo(sid, url):
@@ -517,11 +537,27 @@ class Handler(BaseHTTPRequestHandler):
     # ---------- камера: прокси к ustreamer (так она работает и через https/Tailscale, и снаружи) ----------
     def camera(self, what):
         with _lock, db() as con:
-            base = (get_settings(con).get("camera_url") or "").rstrip("/")
-        if not base:
-            raise KeyError("камера не настроена")
+            st = get_settings(con)
+        src = st.get("camera_source") or "printer"
+        if src == "off":
+            raise KeyError("камера выключена в настройках")
+        if src == "printer":
+            base = (st.get("go2rtc_url") or "").rstrip("/")
+            ip, code = (st.get("printer_ip") or "").strip(), (st.get("printer_code") or "").strip()
+            if not base or not ip or not code:
+                return self.err("укажи IP и код принтера, и адрес go2rtc в настройках", 400)
+            try:
+                go2rtc_stream(base, "p2s", f"rtsps://bblp:{code}@{ip}:322/streaming/live/1")
+            except Exception as e:  # noqa
+                return self.err(f"go2rtc недоступен: {e}", 502)
+            url = f"{base}/api/stream.mp4?src=p2s" if what == "stream" else f"{base}/api/frame.jpeg?src=p2s"
+        else:
+            base = (st.get("camera_url") or "").rstrip("/")
+            if not base:
+                raise KeyError("камера не настроена")
+            url = f"{base}/{what}"
         try:
-            r = urlopen(f"{base}/{what}", timeout=8)
+            r = urlopen(url, timeout=15)
         except Exception as e:  # noqa
             return self.err(f"камера недоступна: {e}", 502)
         with r:
@@ -661,7 +697,7 @@ class Handler(BaseHTTPRequestHandler):
         m = re.fullmatch(r"/api/spools/(\d+)(/use|/weigh)?", path)
 
         if path == "/api/health":
-            return self.send_json({"ok": True, "version": "5.7 (полки и ревизия)"})
+            return self.send_json({"ok": True, "version": "5.8 (камера принтера)"})
         if path == "/api/printer/ftp-test":
             st = get_settings(con)
             if not st.get("printer_ip") or not st.get("printer_code"):
