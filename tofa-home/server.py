@@ -251,7 +251,14 @@ def src_sonarr(base, auth):
 
 def src_jellyfin(base, auth):
     """Jellyfin: что реально лежит в медиатеке."""
-    c = jget(base + "/Items/Counts", {"key": (auth or {}).get("key", ""), "header": "X-Emby-Token"})
+    key = (auth or {}).get("key", "")
+    # Jellyfin 10.11+ принимает ключ только в заголовке Authorization; старые — в X-Emby-Token
+    req = urllib.request.Request(base + "/Items/Counts", headers={
+        "User-Agent": "TOFA-Home/1.0", "Accept": "application/json",
+        "Authorization": f'MediaBrowser Client="TOFA Home", Device="server", DeviceId="tofa-home", Version="1.0", Token="{key}"',
+        "X-Emby-Token": key})
+    with urllib.request.urlopen(req, timeout=5, context=NOSSL) as r:
+        c = json.loads(r.read(100_000).decode("utf-8", "replace"))
     return {"movies": c.get("MovieCount") or 0, "series": c.get("SeriesCount") or 0,
             "episodes": c.get("EpisodeCount") or 0, "songs": c.get("SongCount") or 0}
 
