@@ -385,6 +385,8 @@ def widget_data(t, w=None):
         if not base.startswith("http"):
             return {"error": "нет адреса"}
         if typ in SOURCES:
+            # адрес плитки часто ведёт на страницу интерфейса (…:8096/web/#/home) — API живёт в корне
+            base = re.sub(r"/(web|index\.html)?/?(#.*)?$", "", base.split("#")[0]).rstrip("/")
             return {"data": SOURCES[typ](base, w.get("auth"))}
         return {"data": jget(base, w.get("auth"))}
     except urllib.error.HTTPError as e:
