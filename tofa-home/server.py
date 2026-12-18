@@ -266,7 +266,7 @@ def qb_get(base, path, auth):
     def call(sid):
         h = {"User-Agent": "TOFA-Home/1.0", "Referer": base, "Origin": base}
         if sid:
-            h["Cookie"] = "SID=" + sid
+            h["Cookie"] = sid if "=" in sid else "SID=" + sid
         req = urllib.request.Request(base + path, headers=h)
         with urllib.request.urlopen(req, timeout=5, context=NOSSL) as r:
             return json.loads(r.read(2_000_000).decode("utf-8", "replace"))
@@ -279,10 +279,12 @@ def qb_get(base, path, auth):
                                      headers={"Referer": base, "Origin": base, "User-Agent": "TOFA-Home/1.0"})
         with urllib.request.urlopen(req, timeout=5, context=NOSSL) as r:
             body = r.read(200).decode("utf-8", "replace")
-            m = re.search(r"SID=([^;]+)", r.headers.get("Set-Cookie") or "")
+            cookies = ";".join(r.headers.get_all("Set-Cookie") or [])
+        # имя cookie бывает «SID», а в новых версиях — «QBT_SID_<порт>»
+        m = re.search(r"((?:QBT_)?SID[\w]*)=([^;,\s]+)", cookies)
         if not m or "Fails" in body:
             raise urllib.error.HTTPError(base, 403, "login failed", None, None)
-        return m.group(1)
+        return f"{m.group(1)}={m.group(2)}"
 
     ck = base + "|" + hashlib.sha1(f'{a.get("user")}:{a.get("pass")}'.encode()).hexdigest()
     sid = _qb_sid.get(ck, "")
