@@ -16,6 +16,7 @@ import ssl
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -208,7 +209,113 @@ def src_wud(base, auth):
     return {"updates": len(upd), "total": len(lst), "names": ", ".join(nm(c) for c in upd) or "всё свежее"}
 
 
-SOURCES = {"adguard": src_adguard, "kuma": src_kuma, "immich": src_immich, "wud": src_wud}
+def dur(sec):
+    """Секунды → «2 ч 15 мин» / «40 мин» / «<1 мин»."""
+    sec = int(sec or 0)
+    if sec <= 0:
+        return "—"
+    d, h, m = sec // 86400, sec % 86400 // 3600, sec % 3600 // 60
+    if d:
+        return f"{d} д {h} ч"
+    if h:
+        return f"{h} ч {m} мин"
+    return f"{m} мин" if m else "<1 мин"
+
+
+def arr_key(auth):
+    return {"key": (auth or {}).get("key", ""), "header": "X-Api-Key"}
+
+
+def src_radarr(base, auth):
+    """Radarr: фильмы в библиотеке, скачанные, ждут."""
+    lst = jget(base + "/api/v3/movie", arr_key(auth))
+    have = [m for m in lst if m.get("hasFile")]
+    anime = [m for m in lst if any(str(g).lower() in ("anime", "animation") for g in (m.get("genres") or []))
+             and str((m.get("originalLanguage") or {}).get("name", "")).lower() == "japanese"]
+    size = sum((m.get("sizeOnDisk") or 0) for m in lst)
+    return {"movies": len(lst), "downloaded": len(have),
+            "missing": sum(1 for m in lst if m.get("monitored") and not m.get("hasFile")),
+            "anime_movies": len(anime), "size_gb": round(size / 1e9, 1)}
+
+
+def src_sonarr(base, auth):
+    """Sonarr: сериалы и аниме (тип серии «anime»), эпизоды."""
+    lst = jget(base + "/api/v3/series", arr_key(auth))
+    anime = [x for x in lst if x.get("seriesType") == "anime"]
+    st = [x.get("statistics") or {} for x in lst]
+    have, total = sum(x.get("episodeFileCount") or 0 for x in st), sum(x.get("episodeCount") or 0 for x in st)
+    return {"series": len(lst) - len(anime), "anime": len(anime), "all": len(lst),
+            "episodes": have, "missing_eps": max(0, total - have),
+            "size_gb": round(sum(x.get("sizeOnDisk") or 0 for x in st) / 1e9, 1)}
+
+
+def src_jellyfin(base, auth):
+    """Jellyfin: что реально лежит в медиатеке."""
+    c = jget(base + "/Items/Counts", {"key": (auth or {}).get("key", ""), "header": "X-Emby-Token"})
+    return {"movies": c.get("MovieCount") or 0, "series": c.get("SeriesCount") or 0,
+            "episodes": c.get("EpisodeCount") or 0, "songs": c.get("SongCount") or 0}
+
+
+_qb_sid = {}
+
+
+def qb_get(base, path, auth):
+    """qBittorrent Web API: вход по логину (cookie SID), повтор при протухшей сессии."""
+    a = auth or {}
+
+    def call(sid):
+        h = {"User-Agent": "TOFA-Home/1.0", "Referer": base, "Origin": base}
+        if sid:
+            h["Cookie"] = "SID=" + sid
+        req = urllib.request.Request(base + path, headers=h)
+        with urllib.request.urlopen(req, timeout=5, context=NOSSL) as r:
+            return json.loads(r.read(2_000_000).decode("utf-8", "replace"))
+
+    def login():
+        if not (a.get("user") or a.get("pass")):
+            return ""
+        data = urllib.parse.urlencode({"username": a.get("user", ""), "password": a.get("pass", "")}).encode()
+        req = urllib.request.Request(base + "/api/v2/auth/login", data=data,
+                                     headers={"Referer": base, "Origin": base, "User-Agent": "TOFA-Home/1.0"})
+        with urllib.request.urlopen(req, timeout=5, context=NOSSL) as r:
+            body = r.read(200).decode("utf-8", "replace")
+            m = re.search(r"SID=([^;]+)", r.headers.get("Set-Cookie") or "")
+        if not m or "Fails" in body:
+            raise urllib.error.HTTPError(base, 403, "login failed", None, None)
+        return m.group(1)
+
+    ck = base + "|" + hashlib.sha1(f'{a.get("user")}:{a.get("pass")}'.encode()).hexdigest()
+    sid = _qb_sid.get(ck, "")
+    try:
+        return call(sid)
+    except urllib.error.HTTPError as e:
+        if e.code not in (401, 403):
+            raise
+    _qb_sid[ck] = sid = login()
+    return call(sid)
+
+
+def src_qbit(base, auth):
+    """qBittorrent: сколько качается, общая скорость, сколько до конца."""
+    ts = qb_get(base, "/api/v2/torrents/info", auth)
+    act = [t for t in ts if t.get("state") in ("downloading", "forcedDL", "metaDL", "stalledDL", "queuedDL", "checkingDL")]
+    left = sum(t.get("amount_left") or 0 for t in act)
+    speed = sum(t.get("dlspeed") or 0 for t in act)
+    up = sum(t.get("upspeed") or 0 for t in ts)
+    etas = [t.get("eta") or 0 for t in act if 0 < (t.get("eta") or 0) < 8640000]
+    total_size = sum(t.get("size") or 0 for t in act)
+    done = (1 - left / total_size) * 100 if total_size else 0
+    names = sorted(act, key=lambda t: -(t.get("dlspeed") or 0))
+    return {"downloading": len(act), "speed": round(speed / 1e6, 1), "up_speed": round(up / 1e6, 1),
+            "eta": dur(left / speed) if speed else ("—" if not act else "стоит"),
+            "eta_first": dur(min(etas)) if etas else "—", "left_gb": round(left / 1e9, 1),
+            "progress": round(done), "total": len(ts),
+            "seeding": sum(1 for t in ts if t.get("state") in ("uploading", "stalledUP", "forcedUP")),
+            "names": ", ".join(f'{t.get("name", "")[:40]} {round((t.get("progress") or 0) * 100)}%' for t in names[:3]) or "—"}
+
+
+SOURCES = {"adguard": src_adguard, "kuma": src_kuma, "immich": src_immich, "wud": src_wud,
+           "radarr": src_radarr, "sonarr": src_sonarr, "jellyfin": src_jellyfin, "qbit": src_qbit}
 
 
 # ---------- поиск установленных сервисов через Docker (сокет только на чтение списка) ----------
@@ -218,7 +325,8 @@ KNOWN = [  # (часть имени образа, название, тип ви�
     ("adguard", "AdGuard Home", "adguard"), ("uptime-kuma", "Uptime Kuma", "kuma"), ("immich-server", "Immich", "immich"),
     ("immich-app/server", "Immich", "immich"), ("wud", "What's Up Docker", "wud"), ("whats-up-docker", "What's Up Docker", "wud"),
     ("duplicati", "Duplicati", ""), ("scrutiny", "Scrutiny", ""), ("beszel", "Beszel", ""), ("spoolman", "Spoolman", ""),
-    ("jellyfin", "Jellyfin", ""), ("qbittorrent", "qBittorrent", ""), ("audiobookshelf", "Audiobookshelf", ""),
+    ("jellyfin", "Jellyfin", "jellyfin"), ("qbittorrent", "qBittorrent", "qbit"), ("radarr", "Radarr", "radarr"),
+    ("sonarr", "Sonarr", "sonarr"), ("prowlarr", "Prowlarr", ""), ("seerr", "Seerr", ""), ("audiobookshelf", "Audiobookshelf", ""),
     ("portainer", "Portainer", ""), ("ntfy", "ntfy", ""), ("mealie", "Mealie", "")]
 
 
